@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Codex Disk Insight · Codex 空间透视</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#171d37;font:16px/1.65 "Segoe UI","Microsoft Yahei",sans-serif;--blue:#3947c8;--line:#dfe4f1}a{color:inherit;text-decoration:none}button{cursor:pointer;font:inherit;color:inherit;border:0;background:none}a:hover,button:hover{color:var(--blue)}nav,section,footer{width:min(1160px,91%);margin:auto}nav,header,footer,.row,.brand,.actions{display:flex;align-items:center;gap:22px}nav{height:78px;font-size:14px}.brand{gap:10px;font-size:20px;font-weight:700;margin-right:auto;letter-spacing:-.6px}.brand svg{width:36px}.switch{display:flex;padding:4px;background:#edf0fa;border-radius:10px}.switch button{padding:4px 12px;font-size:13px;border-radius:7px;font-weight:600}.switch [aria-pressed=true]{background:white;color:var(--blue);box-shadow:0 1px 5px #1624641a}
+main{background:radial-gradient(ellipse at 78% 58%,#e1e4ff,transparent 49%),linear-gradient(115deg,#fafbff,#f2f5ff);border-block:1px solid var(--line)}
+.hero{display:grid;grid-template-columns:43% 53%;gap:4%;align-items:center;padding:clamp(60px,7vw,100px) 0}
+small,b{color:var(--blue)}small{font-weight:600;letter-spacing:.6px}h1{font-size:clamp(38px,4.55vw,64px);line-height:1.2;letter-spacing:-.05em;margin:20px 0}h1 b{background:linear-gradient(100deg,#3447c7,#8253df);background-clip:text;color:transparent}p,footer,.note{color:#58647e}p{margin:10px 0}.intro{font-size:18px;max-width:410px}.actions{margin:32px 0 14px;gap:16px;font-weight:600;flex-wrap:wrap}.primary{display:inline-flex;align-items:center;gap:10px;padding:13px 22px;background:var(--blue);color:white;border-radius:11px;box-shadow:0 6px 16px #3643c329}.primary:hover{background:#2635ac;color:white}.note,footer{font-size:13px}
+article{min-width:0;background:white;border:1px solid #d8deef;border-radius:20px;padding:22px;box-shadow:0 26px 60px -24px #35479c55,0 0 0 7px #ffffff70}header,footer,.row{justify-content:space-between}header{gap:6px}strong{font-size:25px;letter-spacing:-.6px}#chart{height:clamp(270px,25vw,340px);margin:14px 0 8px;overflow:hidden;border-radius:10px}.row{height:16.66%;border-top:1px solid var(--line);font-size:14px}.row span{margin-right:auto}.row i{width:10px;height:10px;border-radius:3px}
+section:not(.hero){padding:68px 0}h2{font-size:32px;letter-spacing:-1px;margin:0 0 32px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5%}h3{margin:12px 0 6px;font-size:21px}.icon{display:grid;place-items:center;background:#eef1ff;width:46px;height:46px;border-radius:13px;color:var(--blue)}#install{border-top:1px solid var(--line)}code{display:block;background:#f2f4fc;padding:12px;border-radius:8px;overflow-wrap:anywhere}footer{padding:24px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+@media(max-width:850px){.hero,.grid{grid-template-columns:100%;gap:38px}.hero{padding:48px 0}nav>a:not(.brand){display:none}h1{font-size:clamp(40px,8vw,58px)}article{padding:14px}.brand{font-size:16px}nav{gap:6px;height:66px}.switch button{padding:4px 8px}section:not(.hero){padding:42px 0}strong{font-size:20px}.actions{font-size:14px}}
+@media(max-width:480px){h1{font-size:9vw}.brand{gap:5px;font-size:15px}.brand svg{width:27px}.actions{gap:10px}.primary{padding:12px}.switch button{padding:4px 6px}} html{background:#0b0d12;color-scheme:dark}
+html.light{background:#fff;color-scheme:light}
+nav{gap:16px}
+#theme{display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--line);border-radius:50%;flex:none}
+#theme svg{width:19px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;fill:none}
+.light .sun,html:not(.light) .moon{display:none}
+html:not(.light) body{--blue:#a8b4ff;--line:#2a303c;color:#f3f5fc}
+html:not(.light) main{background:radial-gradient(ellipse at 78% 58%,#212747,transparent 54%),#0d1017}
+html:not(.light) h1 b{background-image:linear-gradient(100deg,#99acff,#c8a2ff)}
+html:not(.light) :is(p,footer,.note){color:#acb5ca}
+html:not(.light) article{background:#141822;border-color:#33394b;box-shadow:0 28px 60px -24px #0009,0 0 0 6px #ffffff06}
+html:not(.light) :is(.switch,.icon,code){background:#202637}
+html:not(.light) .switch [aria-pressed=true]{background:#353e59;color:#eef1ff}
+html:not(.light) .primary{background:#5865dc}
+html:not(.light) .primary:hover{background:#4853bf}
+@media(max-width:480px){nav{gap:5px}.brand{font-size:14px}#theme{width:30px;height:30px}}
+@media(max-width:350px){.brand svg{display:none}}.actions{margin-bottom:8px}.primary{font-weight:600}.primary:hover{color:white}
+#prompt{white-space:pre-wrap;user-select:all;font-size:14px;line-height:1.7;margin:20px 0;padding:18px}
+#install p{max-width:780px}
+</style><script>try{document.documentElement.classList.toggle("light",localStorage.getItem("insight-theme")==="light")}catch{}</script>
+<nav><a class="brand" href="#"><svg viewBox="0 0 36 36" fill="#3947c8"><rect width="36" height="36" rx="10"/><path stroke="white" stroke-width="2" fill="none" d="M8 9h20v18H8zM20 9v18m0-10h8"/></svg>Codex Disk Insight</a>
+<a href="#features" data-en="Features">功能</a><a href="#install" data-en="Installation">安装指南</a>
+<button id="theme" aria-label="切换主题"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g><path class="moon" d="M21 14A9.5 9.5 0 0 1 10 3a9.5 9.5 0 1 0 11 11Z"/></svg></button><div class="switch"><button id="zh">中文</button><button id="en">EN</button></div></nav>
+<main><section class="hero"><div>
+<h1><span data-en="Where does your">Codex 项目</span><br><b data-en="disk space go?">占了多少空间？</b></h1>
+<p class="intro" data-en="See which Codex projects take up the most space, trace files mentioned in chats, and review them before removal.">按项目查看磁盘占用，追踪聊天里提到的文件，找出占空间的视频素材、开发依赖和缓存。</p>
+<div class="actions"><button class="primary copy"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg><span data-en="Copy install prompt">复制安装指令</span></button></div><div class="note" data-en="Paste into a Codex chat and send.">粘贴到 Codex 聊天框并发送。</div>
+</div>
+<article><header><div><div class="note" data-en="6 projects · Sample data">6 个项目 · 示例数据</div><strong>57.2 GB</strong></div><div class="switch"><button id="map" data-en="Treemap">矩形树图</button><button id="list" data-en="List">列表</button></div></header><div id="chart"></div><div class="note" id="hint"></div></article></section></main>
+<section id="features"><h2 data-en="From projects to individual files">从项目到文件，逐层查看</h2><div class="grid">
+<div><b class="icon">01</b><h3 data-en="Spot large projects">定位大项目</h3><p data-en="Switch between a size-ranked list and a treemap. Explore folders and files inside each project.">在容量排行和矩形树图之间切换，深入目录，查看具体文件的大小。</p></div>
+<div><b class="icon">02</b><h3 data-en="Trace chat references">追踪聊天引用</h3><p data-en="Review files referenced in active, archived and standalone chats. A mention alone does not prove a chat created a file.">查看普通、归档和独立聊天引用过的文件。聊天提到某个文件，并不代表它创建了该文件。</p></div>
+<div><b class="icon">03</b><h3 data-en="Recover files locally">本地扫描，支持恢复</h3><p data-en="Scan results stay on your PC. Restore files from recovery or permanently delete them to free space.">扫描结果留在本机。移入恢复区的文件仍占空间，可按批次恢复，确认后永久删除才会释放空间。</p></div></div></section>
+<section id="install"><h2 data-en="Install through Codex chat">通过 Codex 对话安装</h2>
+<p data-en="Paste this into a Codex chat on Windows 10/11 x64.">在 Windows 10/11 x64 上，将这句话发给 Codex 即可。</p>
+<code id="prompt"></code><button class="primary copy"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg><span data-en="Copy install prompt">复制安装指令</span></button><p id="feedback" role="status"></p></section>
+<footer>Codex Disk Insight · v1.0.0</footer>
+<script src="echarts.min.js"></script>
+<script>
+const el=id=>document.getElementById(id), texts=[...document.querySelectorAll('[data-en]')];
+texts.forEach(t=>t.dataset.zh=t.textContent);
+let english=new URLSearchParams(location.search).get('lang')==='en', listMode=false, graph;
+const values=[24.6,12,8.5,5.6,4,2.5],colors=['#aabaff','#b6e7dc','#d6baf7','#ffd593','#89d4f6','#ffb7ae'];
+function updateThemeLabel(){
+ const light=document.documentElement.classList.contains('light');
+ const label=english?(light?'Switch to dark mode':'Switch to light mode'):(light?'切换到黑色主题':'切换到浅色主题');
+ el('theme').title=label;
+ el('theme').setAttribute('aria-label',label);
+}
+el('theme').onclick=()=>{
+ const light=document.documentElement.classList.toggle('light');
+ try{localStorage.setItem('insight-theme',light?'light':'dark')}catch{}
+ updateThemeLabel();
+};
+const source=new URL("install.md",location.href).href;
+let timer;
+for(const btn of document.querySelectorAll('.copy'))btn.onclick=async()=>{
+ const prompt=el('prompt');
+ try{
+  await navigator.clipboard.writeText(prompt.textContent);
+  clearTimeout(timer);
+  btn.querySelector('span').textContent=english?'Copied! Paste into Codex':'已复制，请粘贴到 Codex';
+  timer=setTimeout(()=>document.querySelectorAll('.copy span').forEach(t=>t.textContent=english?t.dataset.en:t.dataset.zh),2600);
+ }catch{
+  prompt.scrollIntoView({block:'center'});
+  const range=document.createRange();range.selectNodeContents(prompt);
+  const selection=getSelection();selection.removeAllRanges();selection.addRange(range);
+  el('feedback').textContent=english?'Press Ctrl+C to copy the selected prompt.':'请按 Ctrl+C 复制已选中的指令。';
+ }
+};
+function render(){
+ el('feedback').textContent='';
+ el('prompt').textContent=(english?'Install and launch Codex Disk Insight using ':'请按此说明安装并启动 Codex Disk Insight ')+source;
+
+ updateThemeLabel();
+ document.documentElement.lang=english?'en':'zh-CN';
+ document.title=english?'Codex Disk Insight · Project storage analyzer':'Codex Disk Insight · Codex 空间透视';
+ texts.forEach(t=>t.textContent=english?t.dataset.en:t.dataset.zh);
+ for(const [id,on] of Object.entries({zh:!english,en:english,map:!listMode,list:listMode}))el(id).setAttribute('aria-pressed',on);
+ const names=english?['Video studio','Website','Mobile app','Design','Podcast','Docs']:['视频制作','官网开发','移动应用','设计素材','播客','文档'];
+ const box=el('chart');graph?.dispose();graph=null;box.replaceChildren();
+ el('hint').textContent=listMode?(english?'Sorted by size':'按占用从大到小排列'):(english?'Larger areas indicate larger projects.':'方块面积越大，项目占用越多。');
+ if(listMode){values.forEach((v,i)=>box.insertAdjacentHTML('beforeend','<div class="row"><i style="background:'+colors[i]+'"></i><span>'+names[i]+'</span>'+v+' GB</div>'));return}
+ graph=echarts.init(box);
+ graph.setOption({tooltip:{confine:true,formatter:p=>p.name+' · '+p.value+' GB'},series:[{type:'treemap',roam:false,nodeClick:false,breadcrumb:{show:false},left:0,right:0,top:0,bottom:0,width:'100%',height:'100%',animation:false,itemStyle:{gapWidth:4,borderRadius:7},label:{color:'#19234a',fontWeight:600,fontSize:box.clientWidth<390?11:14,lineHeight:18,formatter:'{b}\n{c} GB'},data:values.map((value,i)=>({name:names[i],value,itemStyle:{color:colors[i]}}))}]});
+}
+for(const id of ['zh','en','map','list'])el(id).onclick=()=>{if(['zh','en'].includes(id)){english=id==='en';history.replaceState(null,'','?lang='+id+location.hash)}else listMode=id==='list';render()};
+window.onresize=()=>graph?.resize();render()
+</script></html>
+
+
+

@@ -5,4 +5,4 @@
 - CPython 3.14.4 Windows x64 embedded distribution 取自 https://www.python.org/downloads/release/python-3144/ 。原始发行包内 LICENSE.txt 随运行环境安装。
 - psutil 7.2.2 取自 https://pypi.org/project/psutil/7.2.2/ 。BSD 许可随 wheel 的 psutil-7.2.2.dist-info/LICENSE 保留。
 
-发布包未变更上述 Python 发行档。运行环境的原始下载地址和 SHA-256 见 scripts/start.cmd。
+发布包未变更上述 Python 发行档。运行环境的 SHA-256 见 scripts/start.cmd。

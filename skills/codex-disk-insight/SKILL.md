@@ -5,7 +5,7 @@ description: 在 Windows x64 上启动、查看或停止 Codex 本地空间管�
 
 以本文件所在目录为基准定位 scripts/start.cmd。仅用于 Windows x64。不要依赖用户当前目录、全局 Python 或固定端口。
 
-- 打开或扫描时，在 PowerShell 中使用调用运算符运行绝对路径，例如 & "<技能目录>\scripts\start.cmd" start。脚本会自动打开默认浏览器，输出本机 URL。若由客户端打开预览，改用 start --no-browser，然后打开输出中的 URL。首次启动会在当前用户的 LocalAppData 解压校验过的运行环境。精简包需要从 Python 官方站和 PyPI 下载依赖。
+- 打开或扫描时，在 PowerShell 中使用调用运算符运行绝对路径，例如 & "<技能目录>\scripts\start.cmd" start。脚本会自动打开默认浏览器，输出本机 URL。若由客户端打开预览，改用 start --no-browser，然后打开输出中的 URL。首次启动会在当前用户的 LocalAppData 解压校验过的运行环境。内置运行包缺失或校验失败时，请提示用户重新安装技能。
 - 查询状态用 status。停止用 stop，若有任务进行中，等完成后重试。禁止按进程名批量终止 Python。
 - 仅在本机使用生成的回环地址。若显示只读模式，说明缺少或不兼容的索引，不要修改 Codex 数据库、猜测项目归属或切换到其他用户的资料。
 - 默认只扫描。聊天文件按路径引用关联，同一文件可能被多次引用。不要将引用解释为创建证明。

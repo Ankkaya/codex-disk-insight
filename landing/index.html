@@ -28,8 +28,16 @@ html:not(.light) .primary:hover{background:#4853bf}
 @media(max-width:350px){.brand svg{display:none}}.actions{margin-bottom:8px}.primary{font-weight:600}.primary:hover{color:white}
 #prompt,#example{white-space:pre-wrap;user-select:all;font-size:14px;line-height:1.7;margin:20px 0;padding:18px}
 #install [data-target]{color:var(--blue);font-weight:600;padding:0}#install p{max-width:780px}
+.site-footer{width:100%;display:block;padding:20px 0;font-size:14px}
+.footer-inner{width:min(1160px,91%);margin:auto;justify-content:space-between;gap:12px 24px}
+.footer-inner,.footer-brand,.footer-links{display:flex;align-items:center;flex-wrap:wrap}
+.footer-brand{gap:8px;margin:0}
+.footer-brand svg{flex:none}
+.footer-links{gap:4px 18px}
+.site-footer a{display:inline-block;padding-block:4px}
+.site-footer a:hover,.site-footer a:focus-visible{text-decoration:underline;text-underline-offset:4px}
 </style><script>try{document.documentElement.classList.toggle("light",localStorage.getItem("insight-theme")==="light")}catch{}</script>
-<nav><a class="brand" href="#"><svg viewBox="0 0 36 36" fill="#3947c8"><rect width="36" height="36" rx="10"/><path stroke="white" stroke-width="2" fill="none" d="M8 9h20v18H8zM20 9v18m0-10h8"/></svg>Codex Disk Insight</a>
+<nav><a class="brand" href="#"><svg viewBox="0 0 36 36" aria-hidden="true"><g id="brand-mark" fill="#3947c8"><rect width="36" height="36" rx="10"/><path stroke="white" stroke-width="2" fill="none" d="M8 9h20v18H8zM20 9v18m0-10h8"/></g></svg>Codex Disk Insight</a>
 <a href="#features" data-en="Features">功能</a><a href="#install" data-en="Installation">安装指南</a>
 <button id="theme" aria-label="切换主题"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g><path class="moon" d="M21 14A9.5 9.5 0 0 1 10 3a9.5 9.5 0 1 0 11 11Z"/></svg></button><div class="switch"><button id="zh">中文</button><button id="en">EN</button></div></nav>
 <main><section class="hero"><div>
@@ -49,7 +57,16 @@ html:not(.light) .primary:hover{background:#4853bf}
 <button class="copy" data-target="example"><span data-en="Copy question">复制示例</span></button>
 <p data-en="If the dashboard does not open, send $codex-disk-insight to Codex.">若未自动打开分析页面，请发送 $codex-disk-insight。</p>
 <p id="feedback" role="status"></p></section>
-<footer>Codex Disk Insight · v0.0.1</footer>
+<footer class="site-footer">
+  <div class="footer-inner">
+    <p class="footer-brand"><svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true"><use href="#brand-mark"/></svg><span>Codex Disk Insight · v0.0.1</span><span><span data-en="Developed by">开发者</span> <a href="https://github.com/Ankkaya">Ankkaya</a></span></p>
+    <div class="footer-links">
+      <a href="https://github.com/Ankkaya/codex-disk-insight">GitHub</a>
+      <a href="https://github.com/Ankkaya/codex-disk-insight/issues" data-en="Report an issue">反馈问题</a>
+      <a href="https://github.com/Ankkaya/codex-disk-insight/releases" data-en="Release notes">更新日志</a>
+    </div>
+  </div>
+</footer>
 <script src="echarts.min.js"></script>
 <script>
 const el=id=>document.getElementById(id), texts=[...document.querySelectorAll('[data-en]')];

@@ -35,7 +35,7 @@ html:not(.light) .primary:hover{background:#4853bf}
 <main><section class="hero"><div>
 <h1><span data-en="Where does your">Codex 项目</span><br><b data-en="disk space go?">占了多少空间？</b></h1>
 <p class="intro" data-en="See which Codex projects take up the most space, trace files mentioned in chats, and review them before removal.">按项目查看磁盘占用，追踪聊天里提到的文件，找出占空间的视频素材、开发依赖和缓存。</p>
-<div class="actions"><button class="primary copy"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg><span data-en="Copy install prompt">复制安装指令</span></button></div><div class="note" data-en="Paste into a Codex chat and send.">粘贴到 Codex 聊天框并发送。</div>
+<div class="actions"><button class="primary copy"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg><span data-en="Copy install command">复制安装指令</span></button></div><div class="note" data-en="Paste into a Codex chat and send.">粘贴到 Codex 聊天框并发送。</div>
 </div>
 <article><header><div><div class="note" data-en="6 projects · Sample data">6 个项目 · 示例数据</div><strong>57.2 GB</strong></div><div class="switch"><button id="map" data-en="Treemap">矩形树图</button><button id="list" data-en="List">列表</button></div></header><div id="chart"></div><div class="note" id="hint"></div></article></section></main>
 <section id="features"><h2 data-en="From projects to individual files">从项目到文件，逐层查看</h2><div class="grid">
@@ -43,8 +43,8 @@ html:not(.light) .primary:hover{background:#4853bf}
 <div><b class="icon">02</b><h3 data-en="Trace chat references">追踪聊天引用</h3><p data-en="Review files referenced in active, archived and standalone chats. A mention alone does not prove a chat created a file.">查看普通、归档和独立聊天引用过的文件。聊天提到某个文件，并不代表它创建了该文件。</p></div>
 <div><b class="icon">03</b><h3 data-en="Recover files locally">本地扫描，支持恢复</h3><p data-en="Scan results stay on your PC. Restore files from recovery or permanently delete them to free space.">扫描结果留在本机。移入恢复区的文件仍占空间，可按批次恢复，确认后永久删除才会释放空间。</p></div></div></section>
 <section id="install"><h2 data-en="Install through Codex chat">通过 Codex 对话安装</h2>
-<p data-en="Paste this into a Codex chat on Windows 10/11 x64.">在 Windows 10/11 x64 上，将这句话发给 Codex 即可。</p>
-<code id="prompt"></code><button class="primary copy"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg><span data-en="Copy install prompt">复制安装指令</span></button><p id="feedback" role="status"></p></section>
+<p data-en="On Windows 10/11 x64, send this command in a Codex chat, then restart Codex after installation.">在 Windows 10/11 x64 上，将指令发送到 Codex 聊天框，安装完成后重启 Codex。</p>
+<code id="prompt">$skill-installer install https://github.com/Ankkaya/codex-disk-insight/tree/main/skills/codex-disk-insight</code><button class="primary copy"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg><span data-en="Copy install command">复制安装指令</span></button><p id="feedback" role="status"></p></section>
 <footer>Codex Disk Insight · v0.0.1</footer>
 <script src="echarts.min.js"></script>
 <script>
@@ -63,7 +63,6 @@ el('theme').onclick=()=>{
  try{localStorage.setItem('insight-theme',light?'light':'dark')}catch{}
  updateThemeLabel();
 };
-const source=new URL("install.md",location.href).href;
 let timer;
 for(const btn of document.querySelectorAll('.copy'))btn.onclick=async()=>{
  const prompt=el('prompt');
@@ -81,7 +80,6 @@ for(const btn of document.querySelectorAll('.copy'))btn.onclick=async()=>{
 };
 function render(){
  el('feedback').textContent='';
- el('prompt').textContent=(english?'Install and launch Codex Disk Insight using ':'请按此说明安装并启动 Codex Disk Insight ')+source;
 
  updateThemeLabel();
  document.documentElement.lang=english?'en':'zh-CN';
@@ -98,6 +96,5 @@ function render(){
 for(const id of ['zh','en','map','list'])el(id).onclick=()=>{if(['zh','en'].includes(id)){english=id==='en';history.replaceState(null,'','?lang='+id+location.hash)}else listMode=id==='list';render()};
 window.onresize=()=>graph?.resize();render()
 </script></html>
-
 
 

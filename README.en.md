@@ -14,7 +14,11 @@ Send this line in a Codex chat.
 $skill-installer install https://github.com/Ankkaya/codex-disk-insight/tree/main/skills/codex-disk-insight
 ```
 
-Restart Codex after installation, then send the following request.
+Restart Codex after installation and ask the following question.
+
+> How much disk space do my Codex projects use?
+
+If the dashboard does not open, invoke the skill directly.
 
     $codex-disk-insight Open the project storage dashboard
 

@@ -14,7 +14,11 @@
 $skill-installer install https://github.com/Ankkaya/codex-disk-insight/tree/main/skills/codex-disk-insight
 ```
 
-安装完成后重启 Codex，再发送以下请求。
+安装完成后重启 Codex，发送下面这句话。
+
+> 看看 Codex 项目占用了多少空间。
+
+如果没有自动打开分析页面，可以直接指定 Skill。
 
     $codex-disk-insight 打开项目空间分析页面
 

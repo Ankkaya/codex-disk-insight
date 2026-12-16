@@ -1,6 +1,11 @@
 ---
 name: codex-disk-insight
-description: 在 Windows x64 上启动、查看或停止 Codex 本地空间管理器。用于统计 Codex 项目、归档和独立聊天引用文件的磁盘占用，浏览矩形树图及恢复区。也适用于用户想查找 Codex 产生的大文件时。
+description: >-
+  在 Windows x64 上查看 Codex 项目大小、查找大文件、分析普通、归档和独立聊天引用的文件，或打开恢复区、启动和停止空间透视。
+  适用于“看看 Codex 项目占用了多少空间”“哪些 Codex 项目最大”“找找 Codex 聊天里的视频素材”“清理 Codex 项目文件”等请求。
+  若上下文已明确指向 Codex 项目或聊天，也适用于“看看占用多少空间”。范围不明时先确认，不用于整盘或系统清理。
+  Use for Codex project disk usage on Windows x64, large files, chat references, cleanup review and recovery.
+  Examples include “How much disk space do my Codex projects use?” and “Find large files referenced in archived Codex chats.”
 ---
 
 以本文件所在目录为基准定位 scripts/start.cmd。仅用于 Windows x64。不要依赖用户当前目录、全局 Python 或固定端口。

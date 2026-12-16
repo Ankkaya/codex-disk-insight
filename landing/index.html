@@ -26,8 +26,8 @@ html:not(.light) .primary{background:#5865dc}
 html:not(.light) .primary:hover{background:#4853bf}
 @media(max-width:480px){nav{gap:5px}.brand{font-size:14px}#theme{width:30px;height:30px}}
 @media(max-width:350px){.brand svg{display:none}}.actions{margin-bottom:8px}.primary{font-weight:600}.primary:hover{color:white}
-#prompt{white-space:pre-wrap;user-select:all;font-size:14px;line-height:1.7;margin:20px 0;padding:18px}
-#install p{max-width:780px}
+#prompt,#example{white-space:pre-wrap;user-select:all;font-size:14px;line-height:1.7;margin:20px 0;padding:18px}
+#install [data-target]{color:var(--blue);font-weight:600;padding:0}#install p{max-width:780px}
 </style><script>try{document.documentElement.classList.toggle("light",localStorage.getItem("insight-theme")==="light")}catch{}</script>
 <nav><a class="brand" href="#"><svg viewBox="0 0 36 36" fill="#3947c8"><rect width="36" height="36" rx="10"/><path stroke="white" stroke-width="2" fill="none" d="M8 9h20v18H8zM20 9v18m0-10h8"/></svg>Codex Disk Insight</a>
 <a href="#features" data-en="Features">功能</a><a href="#install" data-en="Installation">安装指南</a>
@@ -44,7 +44,11 @@ html:not(.light) .primary:hover{background:#4853bf}
 <div><b class="icon">03</b><h3 data-en="Recover files locally">本地扫描，支持恢复</h3><p data-en="Scan results stay on your PC. Restore files from recovery or permanently delete them to free space.">扫描结果留在本机。移入恢复区的文件仍占空间，可按批次恢复，确认后永久删除才会释放空间。</p></div></div></section>
 <section id="install"><h2 data-en="Install through Codex chat">通过 Codex 对话安装</h2>
 <p data-en="On Windows 10/11 x64, send this command in a Codex chat, then restart Codex after installation.">在 Windows 10/11 x64 上，将指令发送到 Codex 聊天框，安装完成后重启 Codex。</p>
-<code id="prompt">$skill-installer install https://github.com/Ankkaya/codex-disk-insight/tree/main/skills/codex-disk-insight</code><button class="primary copy"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg><span data-en="Copy install command">复制安装指令</span></button><p id="feedback" role="status"></p></section>
+<code id="prompt">$skill-installer install https://github.com/Ankkaya/codex-disk-insight/tree/main/skills/codex-disk-insight</code><button class="primary copy"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg><span data-en="Copy install command">复制安装指令</span></button><h3 data-en="After restarting Codex, ask">重启 Codex 后，试着问</h3>
+<code id="example" data-en="How much disk space do my Codex projects use?">看看 Codex 项目占用了多少空间。</code>
+<button class="copy" data-target="example"><span data-en="Copy question">复制示例</span></button>
+<p data-en="If the dashboard does not open, send $codex-disk-insight to Codex.">若未自动打开分析页面，请发送 $codex-disk-insight。</p>
+<p id="feedback" role="status"></p></section>
 <footer>Codex Disk Insight · v0.0.1</footer>
 <script src="echarts.min.js"></script>
 <script>
@@ -65,7 +69,7 @@ el('theme').onclick=()=>{
 };
 let timer;
 for(const btn of document.querySelectorAll('.copy'))btn.onclick=async()=>{
- const prompt=el('prompt');
+ const prompt=el(btn.dataset.target || 'prompt');
  try{
   await navigator.clipboard.writeText(prompt.textContent);
   clearTimeout(timer);

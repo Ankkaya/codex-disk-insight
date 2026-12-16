@@ -1,0 +1,87 @@
+name: Deploy Landing Page
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'landing/**'
+      - '.github/workflows/deploy-landing.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-landing
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Tencent Cloud
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DEPLOY_HOST: '43.139.44.156'
+
+    steps:
+      - name: Check out landing page
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: landing
+
+      - name: Check landing page assets
+        shell: python
+        run: |
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import unquote, urlsplit
+
+          root = Path.cwd() / "landing"
+          if root.is_symlink() or any(path.is_symlink() for path in root.rglob("*")):
+              raise SystemExit("The landing page must not contain symbolic links")
+
+          class AssetCheck(HTMLParser):
+              def handle_starttag(self, tag, attrs):
+                  src = dict(attrs).get("src")
+                  if not src:
+                      return
+                  url = urlsplit(src)
+                  if url.scheme or url.netloc:
+                      return
+                  path = (root / unquote(url.path).lstrip("/")).resolve()
+                  if not path.is_relative_to(root) or not path.is_file():
+                      raise SystemExit(f"Missing landing asset: {src}")
+
+          html = (root / "index.html").read_text(encoding="utf-8")
+          if not html.strip():
+              raise SystemExit("landing/index.html is empty")
+          AssetCheck().feed(html)
+
+      - name: Validate SSH credentials
+        shell: bash
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.TC_SERVER_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.TC_SERVER_KNOWN_HOSTS }}
+        run: |
+          : "${SSH_PRIVATE_KEY:?TC_SERVER_SSH_KEY is not configured}"
+          : "${SSH_KNOWN_HOSTS:?TC_SERVER_KNOWN_HOSTS is not configured}"
+
+          umask 077
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$RUNNER_TEMP/deploy_key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$RUNNER_TEMP/known_hosts"
+          ssh-keygen -y -P '' -f "$RUNNER_TEMP/deploy_key" > /dev/null
+          if ! ssh-keygen -F "$DEPLOY_HOST" -f "$RUNNER_TEMP/known_hosts" > /dev/null; then
+            echo "TC_SERVER_KNOWN_HOSTS has no entry for $DEPLOY_HOST" >&2
+            exit 1
+          fi
+
+      - name: Publish landing page over SSH
+        shell: bash
+        run: |
+          # The server pins this key to the receiver in .github/deploy/receive-landing.py.
+          tar -C landing -czf - . | ssh -T \
+            -i "$RUNNER_TEMP/deploy_key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+            "cdi-landing@$DEPLOY_HOST" deploy

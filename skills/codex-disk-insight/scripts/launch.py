@@ -20,7 +20,7 @@ sys.path.insert(0, str(BASE))
 from project_inventory import DATA, Handler, Inventory
 
 STATE = DATA / 'server.json'
-APP = 'codex-disk-insight/1.0.0'
+APP = 'codex-disk-insight/0.0.1'
 
 
 @contextlib.contextmanager

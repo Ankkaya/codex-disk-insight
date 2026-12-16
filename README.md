@@ -1,4 +1,4 @@
-# Codex 空间透视 1.0.0
+# Codex 空间透视 0.0.1
 
 适用于 Windows 10/11 x64，需有本地 Codex 数据。请先完整解压。无需管理员权限、系统 Python 或 Node.js。
 

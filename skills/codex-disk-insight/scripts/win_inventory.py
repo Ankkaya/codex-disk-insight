@@ -53,10 +53,16 @@ def entries(directory, buf):
         close(h)
 
 
-def delete_verified_file(path, identity, size, mtime, *, folder=False):
-    """Mark only the verified open file for deletion. Never follow a final link."""
+class _RenameInfo(c.Structure):
+    _fields_ = [('ReplaceIfExists', w.BOOLEAN), ('RootDirectory', w.HANDLE),
+                ('FileNameLength', w.DWORD), ('FileName', w.WCHAR * 1)]
+
+
+def rename_verified(path, destination, identity, size, mtime):
+    """Stage exactly the verified handle, without following links or replacing a path."""
     import msvcrt
     import stat
+    folder = size is None
     # DELETE | FILE_READ_ATTRIBUTES, share read, OPEN_EXISTING, OPEN_REPARSE_POINT
     handle = open_dir(str(path), 0x10080, 1, None, 3, 0x02200000 if folder else 0x00200000, None)
     if handle == INVALID:
@@ -68,13 +74,18 @@ def delete_verified_file(path, identity, size, mtime, *, folder=False):
         raise
     try:
         info = os.fstat(fd)
-        if (not (stat.S_ISDIR if folder else stat.S_ISREG)(info.st_mode) or info.st_file_attributes & 0x404
+        if (not (stat.S_ISDIR if folder else stat.S_ISREG)(info.st_mode)
+                or info.st_file_attributes & (stat.FILE_ATTRIBUTE_SYSTEM | stat.FILE_ATTRIBUTE_REPARSE_POINT | stat.FILE_ATTRIBUTE_OFFLINE)
                 or [info.st_dev, info.st_ino] != identity
                 or (not folder and (info.st_size != size or info.st_mtime_ns != mtime))):
             raise OSError('文件身份、属性或内容发生变化')
-        disposition = bind('SetFileInformationByHandle', w.BOOL, w.HANDLE, c.c_int, w.LPVOID, w.DWORD)
-        remove = c.c_ubyte(1)
-        if not disposition(handle, 4, c.byref(remove), c.sizeof(remove)):
+        # FileRenameInfo accepts a full UTF-16 path with a byte length.
+        name = str(destination).encode('utf-16-le')
+        buffer = c.create_string_buffer(c.sizeof(_RenameInfo) + len(name))
+        _RenameInfo.from_buffer(buffer).FileNameLength = len(name)
+        c.memmove(c.addressof(buffer) + _RenameInfo.FileName.offset, name, len(name))
+        set_info = bind('SetFileInformationByHandle', w.BOOL, w.HANDLE, c.c_int, w.LPVOID, w.DWORD)
+        if not set_info(handle, 3, buffer, len(buffer)):
             raise c.WinError(c.get_last_error())
     finally:
         os.close(fd)

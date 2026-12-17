@@ -1,7 +1,9 @@
 """Reversible same-volume moves; the client never supplies filesystem paths."""
 import json
+from contextlib import suppress
 import psutil
 import win_inventory as win
+import win_recycle
 import os
 import secrets
 import stat
@@ -143,19 +145,24 @@ class Recovery:
                         for i in indices)):
                 raise ValueError()
 
-    def deletion_target(self, move):
+    @staticmethod
+    def bin_path(move):
+        # Never stage at the original path. A separate parent for each slot
+        # lets Windows display the original name, even for duplicate names.
+        vault = Path(move['dst'])
+        return vault.with_name(vault.name + '.bin') / Path(move['src']).name
+
+    def check_recycle_file(self, move, path):
         if move['size'] is None:
-            raise RecoveryError('永久删除仅支持单独移入的文件。')
-        path = Path(move['dst'])
+            raise RecoveryError('要将目录移到回收站，请在列表中选择整条记录。')
         info = self.stat(path)
         if (not stat.S_ISREG(info.st_mode) or info.st_file_attributes & stat.FILE_ATTRIBUTE_SYSTEM
                 or [info.st_dev,info.st_ino] != move['identity']
                 or info.st_size != move['size'] or info.st_mtime_ns != move.get('mtime')):
-            raise RecoveryError('恢复区文件已变化或无法核验，已取消删除。')
-        return path
+            raise RecoveryError('恢复区文件已变化或无法核验，已取消移到回收站。')
 
-    def directory_snapshot(self, move, check=lambda:None):
-        root = Path(move['dst'])
+    def directory_snapshot(self, move, check=lambda:None, *, root=None):
+        root = root or Path(move['dst'])
         entries = []
         stack = [root]
         while stack:
@@ -168,17 +175,58 @@ class Recovery:
                     or (path == root and (not folder or identity != move['identity']))
                     or (path != root and path.name.casefold().startswith('.codex-recovery-'))
                     or not (folder or stat.S_ISREG(info.st_mode))):
-                raise RecoveryError('目录含受保护的内容或身份已改变，无法永久删除。')
-            entries.append((path,identity,None if folder else info.st_size,info.st_mtime_ns))
+                raise RecoveryError('目录含受保护的内容或身份已改变，无法移到回收站。')
+            entries.append((path.relative_to(root),identity,None if folder else info.st_size,info.st_mtime_ns))
             if folder:
                 stack.extend(sorted(path.iterdir(),key=lambda child:child.name))
         return entries
 
-    def delete_directory(self, snapshot):
-        # Children first. Never remove an entry added after the confirmed preview.
-        for path,identity,size,mtime in reversed(snapshot):
-            self.stat(path)
-            win.delete_verified_file(path,identity,size,mtime,folder=size is None)
+    def check_recycle_target(self, move, trees, path):
+        if move['size'] is None:
+            if self.directory_snapshot(move,root=path) != trees[move['dst']]:
+                raise RecoveryError('目录内容已变化，已取消移到回收站，请重新核对。')
+        else:
+            self.check_recycle_file(move,path)
+
+    def recycle_move(self, move, trees):
+        path = Path(move['dst'])
+        staged = self.bin_path(move)
+        self.stat(path)
+        # A crash between mkdir and the rename may have left this slot empty.
+        staged.parent.mkdir(exist_ok=True)
+        self.stat(staged.parent)
+        if any(staged.parent.iterdir()):
+            raise RecoveryError('暂存目录已有内容，请核对恢复区和回收站。')
+        try:
+            win.rename_verified(path,staged,move['identity'],move['size'],move.get('mtime'))
+            # The Shell takes a path. Recheck the staged item and its entire
+            # subtree before handing the root to Windows as a single unit.
+            self.check_recycle_target(move,trees,staged)
+            win_recycle.recycle(staged)
+            try:
+                staged.lstat()
+            except FileNotFoundError:
+                return
+            raise RecoveryError('Windows 未移走该项，请检查回收站设置。')
+        finally:
+            # Only remove our empty staging directory. On failure the journal
+            # below moves its contents back, including after a service restart.
+            with suppress(OSError):
+                staged.parent.rmdir()
+
+    def rollback_staged(self, move):
+        staged = self.bin_path(move)
+        try:
+            info = self.stat(staged)
+        except FileNotFoundError:
+            return False
+        if [info.st_dev,info.st_ino] != move['identity']:
+            raise OSError('回收暂存项身份已改变，请核对暂存目录。')
+        win.rename_verified(staged,Path(move['dst']),move['identity'],
+                            None if move['size'] is None else info.st_size,info.st_mtime_ns)
+        with suppress(OSError):
+            staged.parent.rmdir()
+        return True
 
     def preview_delete(self, token, indices, *, whole=False, check=lambda:None):
         self.delete_preview = None
@@ -188,27 +236,29 @@ class Recovery:
         if (not isinstance(indices,list) or not indices or (not whole and len(indices)>50)
                 or any(type(i) is not int or not 0 <= i < len(record['moves']) for i in indices)
                 or len(set(indices)) != len(indices)):
-            raise RecoveryError('请重新选择要删除的文件。')
+            raise RecoveryError('请重新选择要移到回收站的文件。')
         self.validate_record(record,token)
         files = []
         trees = {}
         for i in indices:
             check()
             move = record['moves'][i]
+            item = dict(path=move['src'],binPath=str(self.bin_path(move)),size=move['size'])
             if whole and move['size'] is None:
                 entries = self.directory_snapshot(move,check)
                 trees[move['dst']] = entries
                 sizes = [entry[2] for entry in entries if entry[2] is not None]
-                files.append(dict(path=move['src'],size=sum(sizes),count=len(sizes),folder=True))
+                item.update(size=sum(sizes),count=len(sizes),folder=True)
             else:
-                self.deletion_target(move)
-                files.append(dict(path=move['src'],size=move['size']))
+                self.check_recycle_file(move,Path(move['dst']))
+            files.append(item)
         ticket = secrets.token_hex(16)
         self.delete_preview = (ticket,token,record,list(indices),trees)
-        return dict(ticket=ticket,files=files)
+        return dict(ticket=ticket,files=files,recycleBin=True)
 
     def finish_delete(self, token, record):
-        # Only reconcile paths explicitly journaled before the irreversible step.
+        # Reconcile only journaled slots. A crash can leave an item staged
+        # under its original name, before Windows accepted it.
         targets = set(record['deleting'])
         remaining = []
         for i,m in enumerate(record['moves']):
@@ -216,7 +266,8 @@ class Recovery:
                 try:
                     Path(m['dst']).lstat()
                 except FileNotFoundError:
-                    continue
+                    if not self.rollback_staged(m):
+                        continue
             remaining.append(dict(m,slot=m.get('slot',i)))
         updated = dict(record,schema=2,moves=remaining,active=bool(remaining))
         del updated['deleting']
@@ -229,7 +280,7 @@ class Recovery:
             updated['names'] = [updated.get('title') or '恢复区文件']
         else:
             updated['total'] = None
-        if len(remaining)==len(record['moves']) and all(record['moves'][i]['size'] is not None for i in targets):
+        if len(remaining)==len(record['moves']):
             updated = dict(record)
             del updated['deleting']
         self.save(token,updated)
@@ -237,47 +288,38 @@ class Recovery:
             self.records[token] = updated
         else:
             self.records.pop(token,None)
-        return len(record['moves'])-len(remaining)
 
     def delete_files(self, ticket):
         preview,self.delete_preview = self.delete_preview,None
         if not preview or preview[0] != ticket:
-            raise RecoveryError('删除预览已失效，请重新核对。')
+            raise RecoveryError('回收站预览已失效，请重新核对。')
         _,token,record,indices,trees = preview
         if self.records.get(token) is not record:
             raise RecoveryError('恢复记录已改变，请重新打开恢复区。')
         manifest = self.base/(token+'.json')
         self.stat(manifest)
         if json.loads(manifest.read_text('utf8')) != record:
-            raise RecoveryError('恢复清单已变化，已取消删除。')
+            raise RecoveryError('恢复清单已变化，已取消移到回收站。')
         moves = [record['moves'][i] for i in indices]
         for move in moves:
-            if move['size'] is None:
-                if self.directory_snapshot(move) != trees[move['dst']]:
-                    raise RecoveryError('目录内容已变化，已取消删除，请重新核对。')
-            else:
-                self.deletion_target(move)
+            self.check_recycle_target(move,trees,Path(move['dst']))
         journal = dict(record,deleting=indices)
         self.save(token,journal)
         failed = []
         try:
             for move in moves:
                 try:
-                    if move['size'] is None:
-                        self.delete_directory(trees[move['dst']])
-                        continue
-                    path = self.deletion_target(move)
-                    win.delete_verified_file(path,move['identity'],move['size'],move['mtime'])
+                    self.recycle_move(move,trees)
                 except (OSError,RecoveryError) as exc:
                     failed.append(dict(path=move['src'],message=str(exc)))
         finally:
             try:
-                deleted = self.finish_delete(token,journal)
+                self.finish_delete(token,journal)
             except OSError as exc:
                 self.invalid += 1
                 self.records.pop(token,None)
-                raise RecoveryError('删除可能已部分完成，清单未能更新。请重启服务核对恢复区。') from exc
-        return dict(deleted=deleted,failed=failed)
+                raise RecoveryError('部分内容可能已移到回收站，恢复清单未能更新。请重启服务核对恢复区和回收站。') from exc
+        return dict(deleted=len(moves)-len(failed),failed=failed)
 
     def hidden(self):
         return {k for record in self.records.values() for k in record['ids']}

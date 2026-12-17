@@ -16,6 +16,20 @@ SCRIPTS = Path(__file__).resolve().parents[1] / 'skills/codex-disk-insight/scrip
 sys.path.insert(0, str(SCRIPTS))
 
 
+class ShellTests(unittest.TestCase):
+    def test_unconfirmed_recycle_fails_without_deleting(self):
+        import win_recycle
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'保留.txt'
+            path.write_bytes(b'keep')
+            # Exercise COM setup and cleanup but never perform a real transfer.
+            with patch.object(win_recycle,'_recycle',return_value=0) as transfer:
+                with self.assertRaisesRegex(OSError,'未确认'):
+                    win_recycle.recycle(path)
+                transfer.assert_called_once()
+            self.assertEqual(path.read_bytes(),b'keep')
+
+
 class InventoryTests(unittest.TestCase):
     def setUp(self):
         self.home = Path(self.enterContext(tempfile.TemporaryDirectory())) / '模拟用户'
@@ -43,6 +57,16 @@ class InventoryTests(unittest.TestCase):
         self.sql('thread_history_1', 'CREATE TABLE thread_items (thread_id, item_type, item_json)')
         self.inv = app.Inventory()
         self.addCleanup(self.shutdown)
+        # Never send fixtures to the user's Recycle Bin during routine tests.
+        # Keep each accepted root intact so tests can inspect it afterwards.
+        self.bin = self.home / 'test-bin'
+        self.bin.mkdir()
+        self.recycle = self.enterContext(patch('win_recycle.recycle',side_effect=self.accept_item))
+
+    def accept_item(self, path):
+        dest = self.bin / path.parent.name
+        dest.mkdir()
+        path.rename(dest / path.name)
 
     def shutdown(self):
         self.inv.pool.shutdown()
@@ -243,11 +267,18 @@ class InventoryTests(unittest.TestCase):
         self.inv.recovery.apply(self.inv,token,False)
         self.file.write_bytes(b'new original')
         index=next(i for i,m in enumerate(plan['moves']) if m['src']==str(self.file))
-        ticket=self.inv.batch('preview-delete',{'token':token,'indices':[index]})['ticket']
+        preview=self.inv.batch('preview-delete',{'token':token,'indices':[index]})
+        self.assertTrue(preview['recycleBin'])
+        ticket=preview['ticket']
         with self.assertRaises(self.app.RecoveryError):
             self.inv.batch('delete-files',{'ticket':ticket})
+        self.recycle.assert_not_called()
         result=self.inv.batch('delete-files',{'ticket':ticket,'confirmed':True})
         self.assertEqual(result,{'deleted':1,'failed':[]})
+        staged=Path(preview['files'][0]['binPath'])
+        self.recycle.assert_called_once_with(staged)
+        self.assertFalse(staged.parent.exists())
+        self.assertEqual((self.bin/staged.parent.name/self.file.name).read_bytes(),b'abc')
         with self.assertRaises(self.app.RecoveryError):
             self.inv.batch('delete-files',{'ticket':ticket,'confirmed':True})
         vault=self.app.Inventory().recovery
@@ -263,13 +294,95 @@ class InventoryTests(unittest.TestCase):
         token=plan['token']
         vault.apply(self.inv,token,False)
         ticket=vault.preview_delete(token,[0])['ticket']
-        with patch.object(self.app.win,'delete_verified_file',side_effect=PermissionError('busy')):
-            result=vault.delete_files(ticket)
+        self.recycle.side_effect=PermissionError('busy')
+        result=vault.delete_files(ticket)
         self.assertEqual(result['deleted'],0)
         self.assertEqual(len(result['failed']),1)
+        self.assertEqual(Path(plan['moves'][0]['dst']).read_bytes(),b'abc')
+        self.recycle.side_effect=self.accept_item
         ticket=vault.preview_delete(token,[0])['ticket']
         self.assertEqual(vault.delete_files(ticket)['deleted'],1)
         self.assertFalse(self.app.Inventory().recovery.summary())
+
+    def test_recycle_partial_failure_and_duplicate_names(self):
+        nested=self.a/'子目录'
+        nested.mkdir()
+        duplicate=nested/self.file.name
+        duplicate.write_bytes(b'keep')
+        self.scan()
+        vault=self.inv.recovery
+        plan=self.inv.batch('preview-files',{'id':'A','paths':[str(self.file),str(duplicate)]})
+        token=plan['token']
+        vault.apply(self.inv,token,False)
+        preview=vault.preview_delete(token,[0,1])
+        paths=[Path(f['binPath']) for f in preview['files']]
+        self.assertNotEqual(paths[0].parent,paths[1].parent)
+        self.assertEqual([p.name for p in paths],[self.file.name]*2)
+        def accept_one(path):
+            if path.read_bytes()==b'abc':
+                self.accept_item(path)
+            # Simulate a cancelled Shell call that leaves the other item in place.
+        self.recycle.side_effect=accept_one
+        result=vault.delete_files(preview['ticket'])
+        self.assertEqual(result['deleted'],1)
+        self.assertEqual([f['path'] for f in result['failed']],[str(duplicate)])
+        loaded=self.app.Inventory().recovery
+        self.assertEqual(loaded.summary()[0]['total'],4)
+        loaded.apply(self.inv,token,True)
+        self.assertEqual(duplicate.read_bytes(),b'keep')
+        self.assertFalse(self.file.exists())
+
+    def test_recycle_restart_during_staging(self):
+        self.scan()
+        vault=self.inv.recovery
+        plan=self.inv.batch('preview-files',{'id':'A','paths':[str(self.file)]})
+        token=plan['token']
+        vault.apply(self.inv,token,False)
+        move=plan['moves'][0]
+        staged=vault.bin_path(move)
+        vault.save(token,dict(vault.records[token],deleting=[0]))
+        staged.parent.mkdir()
+        Path(move['dst']).rename(staged)
+        loaded=self.app.Inventory().recovery
+        self.assertEqual(loaded.invalid,0)
+        self.assertFalse(staged.parent.exists())
+        loaded.apply(self.inv,token,True)
+        self.assertEqual(self.file.read_bytes(),b'abc')
+        self.recycle.assert_not_called()
+
+    def test_recycle_staging_collision_does_not_overwrite(self):
+        self.scan()
+        vault=self.inv.recovery
+        plan=self.inv.batch('preview-files',{'id':'A','paths':[str(self.file)]})
+        token=plan['token']
+        vault.apply(self.inv,token,False)
+        preview=vault.preview_delete(token,[0])
+        staged=Path(preview['files'][0]['binPath'])
+        staged.parent.mkdir()
+        staged.write_bytes(b'other')
+        result=vault.delete_files(preview['ticket'])
+        self.assertEqual(result['deleted'],0)
+        self.assertEqual(len(result['failed']),1)
+        self.recycle.assert_not_called()
+        self.assertEqual(staged.read_bytes(),b'other')
+        self.assertEqual(Path(plan['moves'][0]['dst']).read_bytes(),b'abc')
+
+    def test_recycle_folder_failure_preserves_tree_and_record(self):
+        self.scan()
+        vault=self.inv.recovery
+        plan=self.inv.batch('preview',{'ids':['A']})
+        token=plan['token']
+        vault.apply(self.inv,token,False)
+        before=vault.summary()
+        ticket=vault.preview_delete(token,None,whole=True)['ticket']
+        self.recycle.side_effect=OSError('recycling unavailable')
+        result=vault.delete_files(ticket)
+        self.assertEqual(result['deleted'],0)
+        self.assertEqual(result['failed'][0]['path'],str(self.a))
+        self.assertEqual(vault.summary(),before)
+        loaded=self.app.Inventory().recovery
+        loaded.apply(self.inv,token,True)
+        self.assertEqual(self.file.read_bytes(),b'abc')
 
     def test_delete_rejects_folder_and_substitution(self):
         self.scan()
@@ -310,10 +423,15 @@ class InventoryTests(unittest.TestCase):
         (root/'added').touch()
         with self.assertRaisesRegex(self.app.RecoveryError,'目录内容'):
             vault.delete_files(preview['ticket'])
+        self.recycle.assert_not_called()
         self.assertTrue(root.exists())
         preview=self.inv.batch('preview-delete-record',request)
         result=self.inv.batch('delete-files',{'ticket':preview['ticket'],'confirmed':True})
         self.assertEqual(result,{'deleted':2,'failed':[]})
+        self.assertTrue(preview['recycleBin'])
+        self.assertEqual(self.recycle.call_count,2)
+        folder=Path(preview['files'][0]['binPath'])
+        self.assertEqual((self.bin/folder.parent.name/self.a.name/'nested/child').read_bytes(),b'1234')
         self.assertFalse(root.exists())
         self.assertFalse(self.app.Inventory().recovery.summary())
         self.assertEqual(self.file.read_bytes(),b'keep')

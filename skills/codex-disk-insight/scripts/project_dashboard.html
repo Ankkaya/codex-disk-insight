@@ -152,6 +152,7 @@ main:has(.batch-tools) .scan-toolbar,.batch-tools{flex:none}
 #vault footer,.vault-row,.vault-path{border-top:1px solid var(--line)}
 #vault footer,#vault small{color:var(--muted);font-size:12px}
 #vault [hidden]{display:none}
+#vault .button{white-space:nowrap}
 #vaultSelect{display:flex;align-items:center;gap:14px;padding:0 18px 12px;min-height:36px}
 #vaultSelect label{display:flex;align-items:center;gap:9px;cursor:pointer}
 #vault input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--highlight);cursor:pointer}
@@ -168,7 +169,7 @@ main:has(.batch-tools) .scan-toolbar,.batch-tools{flex:none}
 label.vault-path{cursor:pointer}
 label.vault-path:has(:checked){background:#432625}
 #vaultPageSelect:not([hidden]){display:flex;align-items:center;gap:10px;padding:0 18px 12px;cursor:pointer}
-.delete-tools{display:flex;align-items:center;gap:10px;order:1;margin-left:auto}
+.delete-tools{display:flex;align-items:center;gap:10px;order:1;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
 body.readonly :is(#vaultPageSelect,#deletePicked,[data-delete-record],[data-delete-index]){display:none!important}
 #moveNotice{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:100;max-width:90vw;width:max-content;background:var(--selected);color:var(--highlight);border:1px solid var(--active-edge);box-shadow:0 6px 24px #0006;padding:12px 20px;border-radius:12px;font-size:14px;font-weight:600;pointer-events:none;text-align:center}
 #moveNotice:empty{display:none}

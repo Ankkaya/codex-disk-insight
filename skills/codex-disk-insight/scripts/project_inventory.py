@@ -177,13 +177,13 @@ class Inventory:
                 raise RecoveryError('请等扫描完成后再操作。')
             if action in ('preview-delete','preview-delete-record','delete-files'):
                 if self.warning or self.recovery.invalid:
-                    raise RecoveryError('当前只读或恢复清单异常，无法永久删除。')
+                    raise RecoveryError('当前只读或恢复清单异常，无法移到回收站。')
                 if action == 'preview-delete-record':
                     return self.recovery.preview_delete(payload['token'],None,whole=True,check=check)
                 if action == 'preview-delete':
                     return self.recovery.preview_delete(payload['token'],payload.get('indices'),check=check)
                 if payload.get('confirmed') is not True:
-                    raise RecoveryError('请先确认永久删除。')
+                    raise RecoveryError('请先确认移到回收站。')
                 return self.recovery.delete_files(payload.get('ticket'))
             if action != 'restore':
                 catalog = project_catalog(check=check)

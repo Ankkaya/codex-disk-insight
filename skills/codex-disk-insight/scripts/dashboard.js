@@ -179,13 +179,13 @@ function drawVault(){
   const visible=filtered(kind);
   rows.innerHTML=visible.map(r=>{
     const units=[r.folders?r.folders+' 个目录':'',r.count>r.folders?(r.count-r.folders)+' 个文件':''].filter(Boolean).join(' · ');
-    return '<div class="vault-row"><input type="checkbox" data-vault-pick="'+escapeHtml(r.token)+'" aria-label="选择 '+escapeHtml(r.title)+'" '+(vaultSelection.has(r.token)?'checked':'')+'><div><strong>'+escapeHtml(r.title)+'</strong><small>'+escapeHtml(r.time)+' · '+units+'</small></div><b>'+vaultSize(r)+'</b><button class="button" data-recover="'+escapeHtml(r.token)+'">查看</button><button class="button" data-restore="'+escapeHtml(r.token)+'" title="恢复这条记录的全部内容">恢复</button><button class="button danger" data-delete-record="'+escapeHtml(r.token)+'" title="永久删除这条记录的全部内容">删除</button></div>';
+    return '<div class="vault-row"><input type="checkbox" data-vault-pick="'+escapeHtml(r.token)+'" aria-label="选择 '+escapeHtml(r.title)+'" '+(vaultSelection.has(r.token)?'checked':'')+'><div><strong>'+escapeHtml(r.title)+'</strong><small>'+escapeHtml(r.time)+' · '+units+'</small></div><b>'+vaultSize(r)+'</b><button class="button" data-recover="'+escapeHtml(r.token)+'">查看</button><button class="button" data-restore="'+escapeHtml(r.token)+'" title="恢复这条记录的全部内容">恢复</button><button class="button danger" data-delete-record="'+escapeHtml(r.token)+'" title="将这条记录的全部内容移到 Windows 回收站">移到回收站</button></div>';
   }).join('')||'<div class="empty">'+(kind?'没有匹配的记录':'恢复区为空')+'</div>';
   vaultSelect.hidden=!visible.length;
   syncRestore();
   rows.scrollTop=0;
   const unknown=visible.filter(r=>r.total==null).length;
-  vaultFoot.textContent='当前 '+visible.length+' 批 · '+(unknown?'已知 ':'')+(visible.some(r=>r.folders&&r.total!=null)?'约 ':'')+size(visible.reduce((n,r)=>n+(r.total||0),0))+(unknown?' · '+unknown+' 批容量未知':'')+'　移入恢复区仍占用磁盘空间。';
+  vaultFoot.textContent='当前 '+visible.length+' 批 · '+(unknown?'已知 ':'')+(visible.some(r=>r.folders&&r.total!=null)?'约 ':'')+size(visible.reduce((n,r)=>n+(r.total||0),0))+(unknown?' · '+unknown+' 批容量未知':'')+'　恢复区和 Windows 回收站中的文件仍占用磁盘空间。';
 }
 async function fetchVault(){
   const version=++vaultVersion;
@@ -211,7 +211,7 @@ function syncRestore(){
   vaultAll.indeterminate=n>0&&n<boxes.length;
   restorePicked.hidden=!n;
   if(n)restorePicked.textContent='批量恢复（'+n+'）';
-  vaultSelect.querySelector('small').textContent=moving?'正在恢复…':overview.running?'扫描结束后可恢复':'';
+  vaultSelect.querySelector('small').textContent=moving?'正在处理…':overview.running?'扫描结束后可恢复或移到回收站':'';
   restorePicked.disabled=moving||overview.running;
   const del=vaultFoot.querySelector('#deletePicked');
   if(del)del.disabled=moving||overview.running||!rows.querySelector('[data-delete-index]:checked');
@@ -247,7 +247,7 @@ async function previewPaths(r,start){
     if(result.sizes.some(n=>n!==null)){
       pageSelect.hidden=false;
       vaultFoot.querySelector('.delete-tools').insertAdjacentHTML('beforeend',
-        '<button class="button danger" id="deletePicked" disabled>永久删除</button>');
+        '<button class="button danger" id="deletePicked" disabled>移到回收站</button>');
       const all=pageSelect.querySelector('input'),del=vaultFoot.querySelector('#deletePicked');
       const boxes=[...rows.querySelectorAll('[data-delete-index]')];
       const selected=()=>boxes.filter(el=>el.checked).map(el=>Number(el.dataset.deleteIndex));
@@ -256,7 +256,7 @@ async function previewPaths(r,start){
         all.checked=n===boxes.length;
         all.indeterminate=n>0&&!all.checked;
         del.disabled=!n||moving||overview.running;
-        del.textContent=n?'永久删除（'+n+'）':'永久删除';
+        del.textContent=n?'移到回收站（'+n+'）':'移到回收站';
       }
       syncDelete();
       all.onchange=()=>{boxes.forEach(el=>el.checked=all.checked);syncDelete();};
@@ -268,31 +268,38 @@ async function previewPaths(r,start){
 }
 async function previewVaultDelete(token,indices){
   if(moving||indices?.length===0)return;
-  const version=beginPreview('永久删除文件','');
+  const version=beginPreview('移到 Windows 回收站','');
   try{
     const plan=await requestPreview({action:indices===null?'preview-delete-record':'preview-delete',token,indices});
     if(!previewActive(version))return;
+    // A running older service can serve the new dashboard while still deleting permanently.
+    if(plan.recycleBin!==true)throw new Error('当前服务不支持移到回收站。请重启空间透视服务后刷新页面。');
     const folders=plan.files.filter(f=>f.folder).length;
     const total=plan.files.reduce((sum,f)=>sum+f.size,0);
     const units=[folders?folders+' 个目录':'',plan.files.length>folders?(plan.files.length-folders)+' 个文件':''].filter(Boolean).join('、');
-    openBatch(indices===null?'永久删除整条记录？':'永久删除 '+units+'？',
-      '将删除恢复区中的 '+units+'（共 '+size(total)+'）。'+(folders?'包括目录中的全部内容。':'')+
-      '不经过系统回收站，无法撤销。以下为原路径，原位置的同名文件不会被删除。',
+    openBatch(indices===null?'将整条记录移到回收站？':'将所选文件移到回收站？',
+      '恢复区中的 '+units+'（共 '+size(total)+'）将移到 Windows 回收站，仍占用磁盘空间。'+(folders?'包括目录中的全部内容。':'')+
+      '原位置的同名文件不受影响。\n从回收站还原会放回暂存目录。若要恢复到原路径，请返回恢复区列表选择「恢复」。',
       plan.files.map(f=>'<li>'+escapeHtml(f.path)+'<small>'+(f.folder?'目录内含 '+f.count+' 个文件 · ':'')+size(f.size)+'</small></li>').join(''),
-      {action:'delete-files',ticket:plan.ticket},'确认永久删除');
+      {action:'delete-files',ticket:plan.ticket,files:plan.files},'确认移到回收站');
     batchCancel.focus();
-  }catch(e){if(previewActive(version))openBatch('无法永久删除',e.message,'',null);}
+  }catch(e){if(previewActive(version))openBatch('无法移到回收站',e.message,'',null);}
 }
-async function deleteVaultFiles(action){
+async function deleteVaultFiles({files,...action}){
   if(moving)return;
   activePreview=null;
   moving=batchConfirm.disabled=batchCancel.disabled=true;
-  batchConfirm.textContent='正在删除…';
+  batchConfirm.textContent='正在移到回收站…';
   try{
     const result=await api('project-batch',{...action,confirmed:true});
-    openBatch('永久删除结果','已删除 '+result.deleted+' 个路径。'+(result.failed.length?'以下路径未完全删除，已删除的内容无法恢复。':''),
-      result.failed.map(f=>'<li>'+escapeHtml(f.path)+'<small>'+escapeHtml(f.message)+'</small></li>').join(''),null);
-  }catch(e){openBatch('请核对恢复区',e.message,'',null);}
+    const failed=new Set(result.failed.map(f=>f.path));
+    const errors=result.failed.map(f=>'<li><strong class="risk-note">移入失败</strong> '+escapeHtml(f.path)+'<small>'+escapeHtml(f.message)+'</small></li>');
+    const moved=files.filter(f=>!failed.has(f.path)).map(f=>'<li>原路径　'+escapeHtml(f.path)+'<small>Windows 还原位置　'+escapeHtml(f.binPath)+'</small></li>');
+    const title=result.deleted?'已将 '+result.deleted+' 项移到 Windows 回收站':'未能移到回收站';
+    const note=[errors.length&&errors.length+' 项移入失败，请核对恢复区。',
+      result.deleted&&'可从回收站将文件或目录拖到所需位置。选择「还原」会放回下方的暂存目录，Windows 可能提示你重新创建该目录。'].filter(Boolean).join('\n');
+    openBatch(title,note,errors.concat(moved).join(''),null);
+  }catch(e){openBatch('请核对恢复区和回收站',e.message,'',null);}
   finally{
     moving=batchCancel.disabled=false;
     batchCancel.focus();

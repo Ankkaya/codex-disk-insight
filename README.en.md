@@ -34,4 +34,18 @@ On first launch, Windows certutil, findstr and tar verify and extract the bundle
 
 [Third-party notices](skills/codex-disk-insight/THIRD_PARTY.md)
 
-For upgrades, back up recovery data and replace the entire skill after stopping the old service. Keep CODEX_HOME and cross-drive recovery paths unchanged. Open a recovery record to permanently delete selected individual files. This bypasses the Recycle Bin and cannot be undone. The row delete button previews the entire record, including directories and all their contents. The detail view only selects individually listed files. Partially deleted records require the updated application. A priority scan also refreshes other projects' references. The scanner combines history with session logs. Outside project roots only supported media and editing formats in selected personal folders and generated_images count toward usage. Unreadable messages may leave gaps.
+## Move items from Recovery to the Recycle Bin
+
+- To restore an entire record to its original location, choose **Restore** in the Recovery list.
+- To move individual files, open **View**, select files and choose **Move to Recycle Bin**. **Select all on this page** selects only the individual files listed on the current page.
+- To move an entire record, choose **Move to Recycle Bin** on its row. Review the folders, all their contents and any external files before confirming.
+
+Files in the Windows Recycle Bin still use disk space. If Windows cannot recycle an item, the app leaves it in Recovery and never falls back to permanent deletion.
+
+To get files or folders back, drag them from the Recycle Bin to your preferred location. If you choose **Restore** in Windows, the items return to a staging folder. Windows may ask you to recreate that folder. Restored items will not automatically reappear in the Recovery list. The results show each original path and Windows restore location.
+
+## Upgrades and scanning
+
+For upgrades, back up recovery data and replace the entire skill after stopping the old service. Keep CODEX_HOME and cross-drive recovery paths unchanged. If you move part of a record to the Recycle Bin, use the updated application to read the remaining record.
+
+A priority scan also refreshes other projects' references. The scanner combines history with session logs. Outside project roots only supported media and editing formats in selected personal folders and generated_images count toward usage. Unreadable messages may leave gaps.

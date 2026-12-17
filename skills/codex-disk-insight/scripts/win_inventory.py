@@ -51,3 +51,30 @@ def entries(directory, buf):
             raise c.WinError(c.get_last_error())
     finally:
         close(h)
+
+
+def delete_verified_file(path, identity, size, mtime, *, folder=False):
+    """Mark only the verified open file for deletion. Never follow a final link."""
+    import msvcrt
+    import stat
+    # DELETE | FILE_READ_ATTRIBUTES, share read, OPEN_EXISTING, OPEN_REPARSE_POINT
+    handle = open_dir(str(path), 0x10080, 1, None, 3, 0x02200000 if folder else 0x00200000, None)
+    if handle == INVALID:
+        raise c.WinError(c.get_last_error())
+    try:
+        fd = msvcrt.open_osfhandle(handle, os.O_RDONLY)
+    except BaseException:
+        close(handle)
+        raise
+    try:
+        info = os.fstat(fd)
+        if (not (stat.S_ISDIR if folder else stat.S_ISREG)(info.st_mode) or info.st_file_attributes & 0x404
+                or [info.st_dev, info.st_ino] != identity
+                or (not folder and (info.st_size != size or info.st_mtime_ns != mtime))):
+            raise OSError('文件身份、属性或内容发生变化')
+        disposition = bind('SetFileInformationByHandle', w.BOOL, w.HANDLE, c.c_int, w.LPVOID, w.DWORD)
+        remove = c.c_ubyte(1)
+        if not disposition(handle, 4, c.byref(remove), c.sizeof(remove)):
+            raise c.WinError(c.get_last_error())
+    finally:
+        os.close(fd)

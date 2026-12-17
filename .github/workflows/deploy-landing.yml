@@ -81,7 +81,7 @@ jobs:
         shell: bash
         run: |
           # The server pins this key to the receiver in .github/deploy/receive-landing.py.
-          tar -C landing -czf - . | ssh -T \
+          tar -C landing --exclude='./echarts*' -czf - . | ssh -T \
             -i "$RUNNER_TEMP/deploy_key" -o IdentitiesOnly=yes -o BatchMode=yes \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
             "cdi-landing@$DEPLOY_HOST" deploy

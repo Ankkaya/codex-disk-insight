@@ -1,0 +1,20 @@
+name: Verify Windows skill
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: node --check skills/codex-disk-insight/scripts/dashboard.js
+      - run: python -I -B tests/run_windows.py
+      - run: python -I -B tools/package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codex-disk-insight-windows-x64
+          path: dist/*
+          if-no-files-found: error

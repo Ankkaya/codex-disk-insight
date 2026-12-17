@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>01 折光 · Codex Disk Insight</title><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="base.css"><style>
+
+body{--bg:#070e12;--ink:#ecfaf9;--sub:#99afb4;--accent:#60f6cf;--hi:var(--accent);--on:#051d1a;--line:#25383e;--panel:#0e191e;--r:9px;background:radial-gradient(ellipse at 73% 23%,#0a302f,transparent 32%),var(--bg)}
+header{border-bottom:1px solid var(--line)}.hero{display:grid;grid-template-columns:46% 54%;align-items:center;min-height:clamp(590px,75vh,885px);padding:38px 0 45px}.eyebrow{display:flex;gap:12px;align-items:center;color:var(--accent);margin-bottom:28px}.dot{width:7px;height:7px;border-radius:100%;background:var(--accent);box-shadow:0 0 14px var(--accent)}h1{font-size:clamp(52px,6.2vw,100px)}h1 span{color:var(--accent)}.btn:hover{box-shadow:0 0 33px #56ffcd42}.actions a{font-size:15px;color:#c6d8db}.spec{display:block;color:var(--sub);margin-top:23px}.stage{position:relative;text-align:center}.stage:before{content:"";position:absolute;inset:-6% -4%;background:radial-gradient(#67baa94f .8px,transparent 1px) 0 0/17px 17px;mask-image:radial-gradient(ellipse,#000 28%,transparent 71%);pointer-events:none}
+#stack{width:100%;overflow:visible;transition:transform .4s ease-out}.slab{transition:transform .62s cubic-bezier(.2,.8,.2,1),opacity .45s;cursor:pointer}.slab:hover{filter:brightness(1.18)}.sweep{animation:beam 5s ease-in-out infinite}.float{animation:breathe 6s ease-in-out infinite}@keyframes breathe{50%{transform:translateY(-7px)}}@keyframes beam{0%,10%{transform:translateX(-90px)}80%,100%{transform:translateX(310px)}}
+.layerbar{display:flex;justify-content:center;gap:6px;position:relative;flex-wrap:wrap}.layerbar button{font-size:13px;border:1px solid var(--line);background:#08161aed;padding:7px 14px;border-radius:7px;color:#bfd5d7}.layerbar [aria-pressed=true]{border-color:#53ebc6;color:var(--accent);background:#143331}.readout{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:0 0 80px;padding:19px 0;border-block:1px solid var(--line);color:var(--sub)}.readout strong{color:var(--ink);font:21px Consolas}.readout i{flex:1;height:8px;background:repeating-linear-gradient(90deg,var(--accent) 0 2px,transparent 2px 5px);mask-image:linear-gradient(90deg,#000 var(--pct,100%),#0002 0);margin:0 14px}
+@media(max-width:800px){h1{font-size:clamp(42px,10vw,68px)}.hero{grid-template-columns:1fr;padding-top:49px}.stage{margin-top:20px}.readout{margin-bottom:40px}.layerbar button{padding:7px 11px}.readout i{margin:0}.readout strong{font-size:16px}.eyebrow{margin-bottom:18px}}
+
+</style></head><body class="prism"><header></header>
+<main class="box"><div class="hero"><div class="enter"><div class="eyebrow"><i class="dot"></i>CODEX SKILL　/　V0.0.2</div><h1>项目占用，<br><span>一层层看清。</span></h1><p class="intro">把散落在 Codex 项目里的媒体文件、依赖和缓存分层展开。找到大文件，再看看哪些聊天还在引用它。</p><div class="actions"><button class="btn" data-copy="0"></button><a href="#features">了解功能 ↓</a></div><small class="spec">Windows 10 / 11 x64　·　仅本机运行</small></div>
+<div class="stage"><svg id="stack" viewBox="0 0 620 500" role="img" aria-label="三层文件占用模型"><defs>
+<linearGradient id="shine" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".66"/><stop offset=".38" stop-color="#fff" stop-opacity=".04"/><stop offset=".7" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity=".58"/></linearGradient>
+<linearGradient id="side"><stop stop-color="#000" stop-opacity=".18"/><stop offset=".48" stop-color="#001920" stop-opacity=".8"/><stop offset=".5" stop-color="#fff" stop-opacity=".54"/><stop offset=".53" stop-color="#001219" stop-opacity=".38"/><stop offset="1" stop-color="#001722" stop-opacity=".2"/></linearGradient>
+<pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".85" fill="white" opacity=".55"/></pattern>
+<clipPath id="face"><rect width="250" height="250" rx="15"/></clipPath>
+<radialGradient id="glow"><stop stop-color="#26ffd8" stop-opacity=".38"/><stop offset="1" stop-color="#00ffc8" stop-opacity="0"/></radialGradient></defs>
+<ellipse cx="310" cy="369" rx="296" ry="125" fill="url(#glow)"/>
+<g stroke="#578781" stroke-width=".8" stroke-dasharray="4 6"><path d="M40 351 310 482 580 351 310 220Z M87 153V374 M533 153V374 M310 260V482" fill="none"/></g>
+<g id="sheets" class="float"></g><g font-family="Consolas,monospace" font-size="13" fill="#c0dad9"><path d="M425 114l63-44h103M179 325l-58 77H24" stroke="#96ffe2" stroke-width=".8" fill="none"/><circle cx="425" cy="114" r="3" fill="white"/><circle cx="179" cy="325" r="3" fill="white"/><text id="tag" x="590" y="59" text-anchor="end">84.6 GB</text><text x="24" y="424">LOCAL / 03</text></g></svg>
+<div class="layerbar" id="layers"><button>全部</button><button>媒体</button><button>依赖库</button><button>缓存</button></div></div></div>
+<div class="readout mono"><span>示例项目　/　<span id="type">全部文件</span></span><i></i><strong id="bytes">84.6 GB</strong></div></main>
+<div id="more"></div><script src="base.js"></script><script>
+
+const volumes=[84.6,48.2,24.3,12.1]
+const blocks=[[[6,6,145,238],[156,6,88,126],[156,137,88,107]],[[6,6,238,88],[6,99,102,145],[113,99,131,145]],[[6,6,116,116],[127,6,117,116],[6,127,238,117]]]
+for(const i of [2,1,0]){
+ const color=['#34eac1','#379bf5','#8173ed'][i]
+ const y=34+i*98
+ const face='transform="matrix(.94 .465 -.94 .465 310 '+y+')"'
+ $('#sheets').insertAdjacentHTML('beforeend','<g class="slab" data-i="'+(i+1)+'" fill="'+color+'"><g transform="translate(0 17)"><rect '+face+' width="250" height="250" rx="16" stroke="'+color+'" fill-opacity=".25"/></g><path d="M82 '+(y+119)+'l228 111 228-111v17L310 '+(y+247)+' 82 '+(y+136)+'Z" fill-opacity=".68"/><path d="M82 '+(y+119)+'l228 111 228-111v17L310 '+(y+247)+' 82 '+(y+136)+'Z" fill="url(#side)"/><g '+face+' clip-path="url(#face)"><rect width="250" height="250" rx="15" stroke="white" stroke-width="2" fill-opacity=".22"/>'+blocks[i].map(([x,y,w,h],j)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="10" fill-opacity="'+[.82,.55,.32][j]+'" stroke="#efffff" stroke-opacity=".78"/><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="10" fill="url(#'+(j===1?'dots':'shine')+')"/>').join('')+'<path class="sweep" d="M0 0v250" stroke="white" stroke-width="16" opacity=".25"/></g></g>')
+}
+let selected=0
+function pick(n){
+ selected=n
+ all('.slab').forEach(el=>{const i=+el.dataset.i;el.style.opacity=n&&i!==n?.17:1;el.style.transform='translateY('+(n?(n-i)*24:0)+'px)'})
+ all('#layers button').forEach((el,i)=>el.setAttribute('aria-pressed',n===i))
+ $('#type').textContent=['全部文件','媒体','依赖库','缓存'][n]
+ $('#tag').textContent=$('#bytes').textContent=volumes[n].toFixed(1)+' GB'
+ $('.readout').style.setProperty('--pct',volumes[n]/volumes[0]*100+'%')
+}
+all('#layers button').forEach((b,i)=>b.onclick=()=>pick(i))
+all('.slab').forEach(s=>s.onclick=()=>pick(selected===+s.dataset.i?0:+s.dataset.i))
+pick(0)
+if(!reduced){$('#stack').onpointermove=e=>{const r=e.currentTarget.getBoundingClientRect();e.currentTarget.style.transform='perspective(800px) rotateY('+((e.clientX-r.left)/r.width-.5)*16+'deg) rotateX('+(.5-(e.clientY-r.top)/r.height)*15+'deg)'};$('#stack').onpointerleave=e=>e.currentTarget.style.transform=''}
+
+</script></body></html>

@@ -17,10 +17,12 @@ from http.server import ThreadingHTTPServer
 
 BASE = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE))
-from project_inventory import DATA, Handler, Inventory
+from project_api import Handler
+from project_catalog import DATA
+from project_inventory import Inventory
 
 STATE = DATA / 'server.json'
-APP = 'codex-disk-insight/0.0.1'
+APP = 'codex-disk-insight/' + (BASE.parent / 'VERSION').read_text('ascii').strip()
 
 
 @contextlib.contextmanager
@@ -139,7 +141,10 @@ def active():
             return
         with contextlib.closing(http.client.HTTPConnection('127.0.0.1',port,timeout=1)) as conn:
             conn.request('GET','/health')
-            if json.loads(conn.getresponse().read(1024))==dict(app=APP,instance=state['instance']):
+            health = json.loads(conn.getresponse().read(1024))
+            if isinstance(health, dict) and health.get('instance') == state['instance'] and health.get('app') == 'codex-disk-insight/0.0.1':
+                raise RuntimeError('Stop the previous service with the 0.0.1 launcher before upgrading.')
+            if health == dict(app=APP, instance=state['instance']):
                 return state
     except (OSError,ValueError,KeyError,TypeError,http.client.HTTPException):
         return None

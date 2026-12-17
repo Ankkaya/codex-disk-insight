@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>03 潮汐 · Codex Disk Insight</title><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="base.css"><style>
+
+body{--bg:#f7faff;--ink:#101c43;--sub:#536385;--accent:#2650fb;--hi:#254fe2;--on:white;--line:#cbdaf1;--panel:white;--r:30px;background:linear-gradient(#edf5ff,#fafcff 510px,#dceaff 900px,#f7faff 1160px)}
+.topinstall{background:var(--accent);color:white;border:0}.hero{position:relative;isolation:isolate;min-height:clamp(690px,87vh,970px);padding-top:clamp(66px,10vh,145px);text-align:center}.copyblock{position:relative;z-index:2;pointer-events:none}.copyblock>*{pointer-events:auto;width:fit-content;margin-inline:auto}.eyebrow{color:#3451b6;display:flex;gap:9px;align-items:center;background:#ffffffad;border:1px solid #c4d5fa;border-radius:24px;padding:6px 16px;font-size:12px}.spark{height:14px;width:14px;background:#3964ff;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}h1{font-size:clamp(62px,6.65vw,111px);margin-top:25px;letter-spacing:-.065em}h1 em{font-style:normal;background:linear-gradient(115deg,#2250ee,#7273f8 60%,#168cf4);background-clip:text;color:transparent}.intro{max-width:720px;line-height:1.7;margin:20px auto 28px;font-size:clamp(16px,1.4vw,21px)}.btn{box-shadow:0 10px 27px #3759e63b,inset 0 1px 4px #ffffff45;background:linear-gradient(120deg,#315dfa,#3c46eb)}.btn:hover{box-shadow:0 15px 36px #3759e666}
+#waves{position:absolute;bottom:0;left:0;width:100%;height:70%;z-index:-1;mask-image:linear-gradient(transparent,#000 15%,#000 90%,transparent)}.markers{position:absolute;inset:0;pointer-events:none}.pin{position:absolute;pointer-events:auto;display:flex;align-items:center;font-size:14px;gap:10px;padding:9px 16px 9px 10px;letter-spacing:-.015em;border:1px solid #fff;border-radius:16px;box-shadow:0 9px 24px #3151a725,0 1px 3px #33397818;background:#ffffffdb;backdrop-filter:blur(9px);font-weight:600;animation:bob 6s ease-in-out infinite}.pin:hover,.pin[aria-pressed=true]{background:white;box-shadow:0 0 0 2px #5076ff,0 14px 33px #3151a73b;animation-play-state:paused}.pin i{display:grid;place-items:center;width:34px;height:34px;background:var(--c);border-radius:10px;color:white}.pin:nth-child(1){left:10%;top:51%;--c:#5269f2}.pin:nth-child(2){right:10%;top:49%;--c:#9c64f5;animation-delay:-3s}.pin:nth-child(3){left:31%;top:74%;--c:#039eae;animation-delay:-2s}.pin:nth-child(4){right:24%;top:80%;--c:#eb794d;animation-delay:-4s}
+@keyframes bob{0%,16%,92%,100%{translate:0 0}44%,63%{translate:0 -10px}}.hint{position:absolute;bottom:2%;width:100%;font-size:13px;color:#324982}.inspector{width:min(90%,480px);border:1px solid white;background:#fffffff7;border-radius:28px;box-shadow:0 35px 100px #03194738;padding:32px;color:var(--ink)}.inspector[open]{animation:lift .4s ease-out}.inspector::backdrop{background:#071b4b44;backdrop-filter:blur(5px)}.inspector h3{font-size:30px;letter-spacing:-.04em;margin:20px 0 4px}.inspector li{padding:15px 0;border-top:1px solid var(--line)}.inspector ul{list-style:none;padding:0}.inspector li small{display:block;color:var(--hi);margin-bottom:4px}.inspector button{font-size:24px;line-height:1;padding:5px}.cmd{border-radius:16px}.details{text-align:center;border:0}.steps{text-align:left}.steps article{padding:28px;border:1px solid white;background:#ffffffab;border-radius:25px;box-shadow:0 10px 40px #4c66ab10}.steps{gap:20px}
+@media(max-width:800px){.hero{min-height:690px;padding-top:52px}.intro{width:86%;max-width:400px}h1{font-size:clamp(44px,10vw,65px)}h1 em{display:block}.pin{padding:7px 10px 7px 7px;gap:6px;font-size:12px}.pin i{width:26px;height:26px;border-radius:7px}.pin:nth-child(1){top:59%;left:5%}.pin:nth-child(2){top:64%;right:4%}.pin:nth-child(3){top:77%;left:9%}.pin:nth-child(4){top:83%;right:6%}#waves{height:51%}.hint{font-size:12px}.steps article{padding:22px}}
+
+</style></head><body class="tide"><header></header>
+<main class="hero"><canvas id="waves" aria-hidden="true"></canvas><div class="enter copyblock"><div class="eyebrow"><i class="spark"></i>CODEX SKILL　·　WINDOWS</div><h1>每个文件，<em>有迹可循</em></h1><p class="intro">看清 Codex 项目占用的空间，找回提到这些文件的聊天。</p><button class="btn" data-copy="0"></button></div><div class="markers"></div><div class="hint">点击漂浮的文件，查看聊天引用示例　↗</div></main><dialog class="inspector"><div class="between"><small>文件引用　/　示例数据</small><button aria-label="关闭">×</button></div><h3></h3><p></p><ul></ul><p>聊天引用仅表示提及，无法证明文件由该聊天创建。</p></dialog>
+<div id="more"></div><script src="base.js"></script><script>
+
+const files=[
+ ['日落.mov','城市短片','8.4 GB','<rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3"/>',['选出海边日落镜头','调整片尾色调']],
+ ['封面.png','品牌设计','18.2 MB','<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m3 18 6-5 3 3 4-5 5 5"/>',['导出三种封面尺寸','更换主页配图']],
+ ['环境音.wav','城市短片','312 MB','<path d="M4 10v4m4-9v14m4-11v8m4-13v18m4-12v6"/>',['给街景配一段环境音']],
+ ['分镜稿.pdf','广告提案','26.5 MB','<path d="M6 3h8l5 5v13H6ZM14 3v6h5M9 13h7M9 17h5"/>',['梳理分镜节奏','检查交付清单','整理短片参考资料']]]
+const dlg=$('dialog')
+files.forEach(([name,project,size,icon,chats])=>{
+ const pin=document.createElement('button');pin.className='pin';pin.innerHTML='<i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+icon+'</svg></i>'+name
+ pin.onclick=()=>{pin.setAttribute('aria-pressed','true');$('dialog h3').textContent=name;$('dialog p').textContent=project+'　/　'+size+'　/　'+chats.length+' 条引用';$('dialog ul').innerHTML=chats.map((x,j)=>'<li><small>'+['项目聊天','已归档','独立聊天'][j]+'</small>'+x+'</li>').join('');dlg.showModal()}
+ $('.markers').append(pin)
+})
+$('dialog button').onclick=()=>dlg.close()
+dlg.onclose=()=>all('.pin').forEach(p=>p.setAttribute('aria-pressed','false'))
+dlg.onclick=e=>{const r=dlg.getBoundingClientRect();if(e.target===dlg&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dlg.close()}
+const canvas=$('#waves'),ctx=canvas.getContext('2d')
+let w,h,mx=.5,my=.5,x0=.5,y0=.5,prev=0,view=true
+function resize(){const d=Math.min(2,devicePixelRatio);w=canvas.clientWidth;h=canvas.clientHeight;canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0);paint(0)}
+function paint(t){
+ ctx.clearRect(0,0,w,h);x0+=(mx-x0)*.065;y0+=(my-y0)*.065
+ const tau=Math.PI*2
+ for(let layer=0;layer<3;layer++){
+ const grad=ctx.createLinearGradient(0,0,w,0)
+ const cols=[['#5ea3ff','#7773ff','#2352ff'],['#1362ff','#3c58ed','#59cbf8'],['#74e5ff','#303ee3','#ac72f6']][layer]
+ cols.forEach((v,i)=>grad.addColorStop(i/2,v))
+ ctx.fillStyle=grad;ctx.strokeStyle=grad
+ for(let j=0;j<36;j++){
+ const v=j/36
+ ctx.beginPath()
+ for(let i=0;i<w+5;i+=4){
+ const u=i/w,phase=t*.34+layer*2.05+v*1.85
+ const y=h*(.48+v*.23+.16*Math.sin(6.7*u+phase)+.069*Math.cos(12*u+v*2+layer+t*.46)+.17*(y0-.5)*Math.exp(-22*(u-x0)**2))
+ if(j%6===0)ctx.lineTo(i,y)
+ else{const size=(.75+1.1*v)*(1+.3*Math.sin(9*u+phase));ctx.rect(i,y,size,size)}
+ }
+ ctx.globalAlpha=.24+.63*v
+ if(j%6===0){ctx.lineWidth=.65;ctx.stroke()}else ctx.fill()
+ }
+ }
+}
+function tick(t){if(view&&!document.hidden&&t-prev>32){paint(t/1000);prev=t}requestAnimationFrame(tick)}
+new ResizeObserver(resize).observe(canvas)
+new IntersectionObserver(([entry])=>view=entry.isIntersecting).observe(canvas)
+$('.hero').onpointermove=e=>{mx=e.clientX/w;my=(e.clientY-canvas.getBoundingClientRect().top)/h}
+resize();if(!reduced)requestAnimationFrame(tick)
+
+</script></body></html>
+

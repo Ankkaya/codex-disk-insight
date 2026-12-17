@@ -1,12 +1,12 @@
 """Reversible same-volume moves; the client never supplies filesystem paths."""
 import json
 import psutil
+import win_inventory as win
 import os
 import secrets
 import stat
 from datetime import datetime
 from pathlib import Path
-from time import monotonic
 
 
 class RecoveryError(Exception):
@@ -82,13 +82,202 @@ class Recovery:
         self.codex = codex
         self.work = work.resolve()
         self.plans = {}
+        self.delete_preview = None
         self.records = {}
+        self.invalid = 0
         if self.base.exists():
             self.stat(self.base)
             for path in self.base.glob('*.json'):
-                record = json.loads(path.read_text('utf8'))
-                if record['home'] == str(codex) and record['active']:
-                    self.records[path.stem] = record
+                try:
+                    self.stat(path)
+                    record = json.loads(path.read_text('utf8'))
+                    if not isinstance(record['home'], str) or type(record['active']) is not bool:
+                        raise ValueError()
+                    if record['home'] != str(codex) or not record['active']:
+                        continue
+                    self.validate_record(record, path.stem)
+                    if 'deleting' in record:
+                        self.finish_delete(path.stem, record)
+                    else:
+                        self.records[path.stem] = record
+                except (OSError, ValueError, KeyError, TypeError, RecursionError):
+                    self.invalid += 1
+
+    def validate_record(self, record, token):
+        """Recognize legacy 0.0.1 records and the current manifest schema."""
+        if record.get('schema', 1) not in (1,2) or not isinstance(record['time'], str):
+            raise ValueError()
+        for field in ('names', 'ids'):
+            if not isinstance(record[field], list) or not all(isinstance(x, str) for x in record[field]):
+                raise ValueError()
+        for field in ('title', 'kind'):
+            if not isinstance(record.get(field, ''), str):
+                raise ValueError()
+        if record.get('total') is not None and type(record['total']) is not int:
+            raise ValueError()
+        if not isinstance(record['moves'], list) or not record['moves']:
+            raise ValueError()
+        slots = set()
+        for i, move in enumerate(record['moves']):
+            if record.get('schema') == 2:
+                i = move['slot']
+                if type(i) is not int or i < 0 or i in slots:
+                    raise ValueError()
+            slots.add(i)
+            src, dst = Path(move['src']), Path(move['dst'])
+            if any(chr(0) in str(p) for p in (src, dst)) or not self.allowed(src, False):
+                raise ValueError()
+            vault = self.base if self.base.drive.lower() == src.drive.lower() else src.parent
+            if not src.is_absolute() or '..' in src.parts or dst != vault / f'.codex-recovery-{token}-{i}':
+                raise ValueError()
+            ident = move['identity']
+            if not isinstance(ident, list) or len(ident) != 2 or not all(type(x) is int for x in ident):
+                raise ValueError()
+            if move['size'] is not None and type(move['size']) is not int:
+                raise ValueError()
+
+        if 'deleting' in record:
+            indices = record['deleting']
+            if (not isinstance(indices,list) or not indices or
+                    any(type(i) is not int or not 0 <= i < len(record['moves'])
+                        for i in indices)):
+                raise ValueError()
+
+    def deletion_target(self, move):
+        if move['size'] is None:
+            raise RecoveryError('永久删除仅支持单独移入的文件。')
+        path = Path(move['dst'])
+        info = self.stat(path)
+        if (not stat.S_ISREG(info.st_mode) or info.st_file_attributes & stat.FILE_ATTRIBUTE_SYSTEM
+                or [info.st_dev,info.st_ino] != move['identity']
+                or info.st_size != move['size'] or info.st_mtime_ns != move.get('mtime')):
+            raise RecoveryError('恢复区文件已变化或无法核验，已取消删除。')
+        return path
+
+    def directory_snapshot(self, move, check=lambda:None):
+        root = Path(move['dst'])
+        entries = []
+        stack = [root]
+        while stack:
+            check()
+            path = stack.pop()
+            info = self.stat(path)
+            folder = stat.S_ISDIR(info.st_mode)
+            identity = [info.st_dev,info.st_ino]
+            if (not info.st_ino or info.st_file_attributes & stat.FILE_ATTRIBUTE_SYSTEM
+                    or (path == root and (not folder or identity != move['identity']))
+                    or (path != root and path.name.casefold().startswith('.codex-recovery-'))
+                    or not (folder or stat.S_ISREG(info.st_mode))):
+                raise RecoveryError('目录含受保护的内容或身份已改变，无法永久删除。')
+            entries.append((path,identity,None if folder else info.st_size,info.st_mtime_ns))
+            if folder:
+                stack.extend(sorted(path.iterdir(),key=lambda child:child.name))
+        return entries
+
+    def delete_directory(self, snapshot):
+        # Children first. Never remove an entry added after the confirmed preview.
+        for path,identity,size,mtime in reversed(snapshot):
+            self.stat(path)
+            win.delete_verified_file(path,identity,size,mtime,folder=size is None)
+
+    def preview_delete(self, token, indices, *, whole=False, check=lambda:None):
+        self.delete_preview = None
+        record = self.records[token]
+        if whole:
+            indices = list(range(len(record['moves'])))
+        if (not isinstance(indices,list) or not indices or (not whole and len(indices)>50)
+                or any(type(i) is not int or not 0 <= i < len(record['moves']) for i in indices)
+                or len(set(indices)) != len(indices)):
+            raise RecoveryError('请重新选择要删除的文件。')
+        self.validate_record(record,token)
+        files = []
+        trees = {}
+        for i in indices:
+            check()
+            move = record['moves'][i]
+            if whole and move['size'] is None:
+                entries = self.directory_snapshot(move,check)
+                trees[move['dst']] = entries
+                sizes = [entry[2] for entry in entries if entry[2] is not None]
+                files.append(dict(path=move['src'],size=sum(sizes),count=len(sizes),folder=True))
+            else:
+                self.deletion_target(move)
+                files.append(dict(path=move['src'],size=move['size']))
+        ticket = secrets.token_hex(16)
+        self.delete_preview = (ticket,token,record,list(indices),trees)
+        return dict(ticket=ticket,files=files)
+
+    def finish_delete(self, token, record):
+        # Only reconcile paths explicitly journaled before the irreversible step.
+        targets = set(record['deleting'])
+        remaining = []
+        for i,m in enumerate(record['moves']):
+            if i in targets:
+                try:
+                    Path(m['dst']).lstat()
+                except FileNotFoundError:
+                    continue
+            remaining.append(dict(m,slot=m.get('slot',i)))
+        updated = dict(record,schema=2,moves=remaining,active=bool(remaining))
+        del updated['deleting']
+        if not any(m['size'] is None for m in remaining):
+            updated['ids'] = []
+        if not remaining:
+            updated.update(names=[],ids=[],title='',total=0)
+        elif all(m['size'] is not None for m in remaining):
+            updated['total'] = sum(m['size'] for m in remaining)
+            updated['names'] = [updated.get('title') or '恢复区文件']
+        else:
+            updated['total'] = None
+        if len(remaining)==len(record['moves']) and all(record['moves'][i]['size'] is not None for i in targets):
+            updated = dict(record)
+            del updated['deleting']
+        self.save(token,updated)
+        if remaining:
+            self.records[token] = updated
+        else:
+            self.records.pop(token,None)
+        return len(record['moves'])-len(remaining)
+
+    def delete_files(self, ticket):
+        preview,self.delete_preview = self.delete_preview,None
+        if not preview or preview[0] != ticket:
+            raise RecoveryError('删除预览已失效，请重新核对。')
+        _,token,record,indices,trees = preview
+        if self.records.get(token) is not record:
+            raise RecoveryError('恢复记录已改变，请重新打开恢复区。')
+        manifest = self.base/(token+'.json')
+        self.stat(manifest)
+        if json.loads(manifest.read_text('utf8')) != record:
+            raise RecoveryError('恢复清单已变化，已取消删除。')
+        moves = [record['moves'][i] for i in indices]
+        for move in moves:
+            if move['size'] is None:
+                if self.directory_snapshot(move) != trees[move['dst']]:
+                    raise RecoveryError('目录内容已变化，已取消删除，请重新核对。')
+            else:
+                self.deletion_target(move)
+        journal = dict(record,deleting=indices)
+        self.save(token,journal)
+        failed = []
+        try:
+            for move in moves:
+                try:
+                    if move['size'] is None:
+                        self.delete_directory(trees[move['dst']])
+                        continue
+                    path = self.deletion_target(move)
+                    win.delete_verified_file(path,move['identity'],move['size'],move['mtime'])
+                except (OSError,RecoveryError) as exc:
+                    failed.append(dict(path=move['src'],message=str(exc)))
+        finally:
+            try:
+                deleted = self.finish_delete(token,journal)
+            except OSError as exc:
+                self.invalid += 1
+                self.records.pop(token,None)
+                raise RecoveryError('删除可能已部分完成，清单未能更新。请重启服务核对恢复区。') from exc
+        return dict(deleted=deleted,failed=failed)
 
     def hidden(self):
         return {k for record in self.records.values() for k in record['ids']}
@@ -128,19 +317,18 @@ class Recovery:
             return False
         return path.is_absolute() and '..' not in path.parts and ':' not in str(path)[2:]
 
-    def prepare(self, inv, ids, catalog):
+    def prepare(self, inv, ids, catalog, check=lambda:None):
         if not isinstance(ids,list) or not ids or not all(isinstance(i,str) for i in ids):
             raise RecoveryError('请先选择项目。')
         ids = list(dict.fromkeys(ids))
         if any(k not in inv.results or k not in inv.catalog or
                not (inv.catalog[k]['roots'] or inv.catalog[k].get('chatOnly')) for k in ids):
             raise RecoveryError('项目尚未就绪。')
-        if any('error' in inv.results[k][1] for k in inv.catalog):
+        if any('error' in inv.results[k][1] for k in ids):
             raise RecoveryError('有项目扫描失败，请重新扫描。')
         roots = [r for k in ids for r in catalog[k]['roots']]
-        others = [r for k,p in catalog.items() if k not in ids for r in p['roots']]
-        if any(r.is_relative_to(q) or q.is_relative_to(r) for r in roots for q in others):
-            raise RecoveryError('项目目录与其他项目重叠，无法单独移除。')
+        others = {k:p for k,p in catalog.items() if k not in ids}
+        overlaps = self.overlaps(roots, others)
         if any(not self.allowed(r,False) for r in roots):
             raise RecoveryError('包含受保护的目录，无法移除。')
         roots = sorted(set(roots),key=str)
@@ -149,26 +337,24 @@ class Recovery:
         for k in ids:
             files,stats = inv.results[k]
             for key in stats['outside']:
+                check()
                 outside[key] = Path(files[key]['path'])
-        shared = set()
-        for k,(files,stats) in inv.results.items():
-            if k in ids:
-                continue
-            shared.update(outside.keys() & files.keys())
-            for refs in stats.get('chatFiles',{}).values():
-                if any(Path(path).is_relative_to(r) for path in refs.values() for r in roots):
-                    raise RecoveryError('其他项目或独立聊天正在引用该目录内的文件，已阻止移除。')
         sources = [(r,None) for r in roots]
+        optional = {}
         kept = 0
         for key,path in outside.items():
+            check()
             if any(path.is_relative_to(r) for r in roots):
                 continue
-            if key in shared or not self.allowed(path,True) or any(path.is_relative_to(r) for r in others):
+            if not self.allowed(path,True):
                 kept += 1
                 continue
+            owners = inv.owners(key,path,others)
+            if owners:
+                optional[str(path)] = '也由以下项目或聊天使用：' + '、'.join(owners)
             sources.append((path,key))
         if not sources:
-            raise RecoveryError('没有可移入恢复区的独立聊天文件，共享和受保护的文件已跳过。')
+            raise RecoveryError('没有可移入恢复区的文件，受保护的文件已跳过。')
         project_ids = [k for k in ids if not catalog[k].get('chatOnly')]
         kind = '整个项目' if len(project_ids)==len(ids) else ('混合批次' if project_ids else '独立聊天')
         included = {key for _,key in sources if key is not None}
@@ -177,41 +363,62 @@ class Recovery:
         for k in ids:
             files, stats = inv.results[k]
             for key, file in files.items():
+                check()
                 if key not in seen and (key not in stats['outside'] or key in included):
                     seen.add(key)
                     total += file['size']
         names = [catalog[k]['name'] for k in ids]
-        return self.plan(sources,project_ids,names,kept,kind,'、'.join(names),total)
+        plan = self.plan(sources,project_ids,names,kept,kind,'、'.join(names),total,check)
+        plan['overlaps'] = overlaps
+        for move in plan['moves']:
+            check()
+            if move['src'] in optional:
+                move['optional'] = optional[move['src']]
+        return plan
 
-    def prepare_files(self,inv,project,paths,chat=None,*,bulk=False,category=""):
+    @staticmethod
+    def overlaps(roots, others):
+        return sorted({p['name']+'（'+str(q)+'）' for p in others.values() for q in p['roots']
+                       if any(r.is_relative_to(q) or q.is_relative_to(r) for r in roots)})
+
+    def prepare_files(self,inv,project,paths,chat=None,*,bulk=False,category="",check=lambda:None):
         if not bulk and (not isinstance(paths,list) or not 1<=len(paths)<=50 or not all(isinstance(p,str) for p in paths)):
             raise RecoveryError('请选择本页文件。')
         files,stats=inv.results[project]
         wanted=set() if bulk else set(paths)
         rows=stats['chatFiles'][chat].items() if chat else ((k,f['path']) for k,f in files.items())
-        if bulk:
-            keys={path:k for k,path in rows if not category or files[k]['category']==category}
-        else:
-            keys={path:k for k,path in rows if path in wanted}
+        keys={}
+        for k,path in rows:
+            check()
+            if (bulk and (not category or files[k]['category']==category)) or (not bulk and path in wanted):
+                keys[path]=k
         if not keys or (not bulk and set(keys)!=wanted):
             raise RecoveryError('文件列表已变化，请重新扫描。')
         selected=set(keys.values())
         shared=set()
+        other_mentions = set().union(*(v for k,v in inv.live_mentions.items() if k!=project))
+        sibling_refs = set()
+        for thread, references in stats['chatFiles'].items():
+            check()
+            if chat and thread != chat:
+                sibling_refs.update(selected.intersection(references))
         for k,(other,details) in inv.results.items():
             if k!=project:
                 shared.update(selected.intersection(other))
-            if k!=project and 'error' in details:
-                raise RecoveryError('有项目无法核验，请重新扫描。')
+                shared.update(selected.intersection(inv.live_refs.get(k, {})))
         sources=[]
         warnings={}
         for raw,key in keys.items():
+            check()
             path=Path(raw)
             external=not any(path.is_relative_to(r) for r in inv.catalog[project]['roots'])
             parts={x.casefold() for x in path.parts}
             risks=[]
             if parts & {'.git','.svn','.hg'}:
                 risks.append('版本库内部文件，移除可能损坏仓库，导致历史版本无法读取')
-            if key in shared:
+            if key in sibling_refs:
+                risks.append('同一项目的其他聊天也引用了此文件')
+            if key in shared or path in other_mentions:
                 risks.append('多个项目使用此文件，移除可能影响其他项目')
             if parts & {'windows','program files','program files (x86)','appdata','programdata','node_modules','site-packages'}:
                 risks.append('项目依赖或运行文件，移除可能导致构建或运行失败')
@@ -219,8 +426,6 @@ class Recovery:
                 warnings[raw]='；'.join(risks)
             if not self.allowed(path,external):
                 raise RecoveryError('受保护的文件不能移除：'+path.name)
-            if not bulk and self.stat(path).st_size!=files[key]['size']:
-                raise RecoveryError('文件大小已变化，请完整核验后重试。')
             sources.append((path,key))
         info = inv.catalog[project]
         kind = '独立聊天' if info.get('chatOnly') else ('聊天文件' if chat else '项目文件')
@@ -229,17 +434,20 @@ class Recovery:
             title += ' / ' + next((c['title'] for c in stats['chats'] if c['id']==chat),'未命名对话')
         elif category:
             title += ' · ' + category
-        plan=self.plan(sources,[],[info['name']+' · '+str(len(sources))+' 个文件'],0,kind,title,None)
+        plan=self.plan(sources,[],[info['name']+' · '+str(len(sources))+' 个文件'],0,kind,title,None,check)
         for move in plan['moves']:
-            if move['size']!=files[keys[move['src']]]['size']:
-                raise RecoveryError('文件大小已变化，请完整核验后重试。')
+            check()
             move['warning']=warnings.get(move['src'],'')
+            if move['size']!=files[keys[move['src']]]['size']:
+                move['warning'] += ' 文件大小已变化，请核对最新大小'
+                move['resized'] = True
         return plan
 
-    def plan(self,sources,ids,names,kept,kind,title,total):
+    def plan(self,sources,ids,names,kept,kind,title,total,check=lambda:None):
         token = secrets.token_hex(16)
         moves = []
         for path,key in sources:
+            check()
             info = self.stat(path)
             if not info.st_ino or info.st_file_attributes & stat.FILE_ATTRIBUTE_SYSTEM:
                 raise RecoveryError('包含系统文件或无法核验的路径。')
@@ -252,9 +460,9 @@ class Recovery:
             dest = vault / ('.codex-recovery-'+token+'-'+str(len(moves)))
             moves.append(dict(src=str(path),dst=str(dest),identity=[info.st_dev,info.st_ino],
                               size=info.st_size if key is not None else None,mtime=info.st_mtime_ns))
-        record = dict(kind=kind,title=title,total=total,home=str(self.codex),active=True,ids=ids,names=names,
+        record = dict(schema=1,kind=kind,title=title,total=total,home=str(self.codex),active=True,ids=ids,names=names,
                       moves=moves,time=datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
-        self.plans = {token:(monotonic(),record)}
+        self.plans = {token:record}
         return dict(token=token,moves=moves,kept=kept)
 
     def save(self, token, record):
@@ -267,13 +475,64 @@ class Recovery:
             os.fsync(f.fileno())
         tmp.replace(self.base/(token+'.json'))
 
+    def confirm(self, inv, token, selected, notices):
+        record = self.plans.pop(token)
+        moves = record['moves']
+        choices = {i for i,m in enumerate(moves) if 'optional' in m}
+        if not isinstance(selected,list) or any(type(i) is not int or i not in choices for i in selected):
+            raise RecoveryError('可选文件已变化，请重新选择。')
+        skipped = choices.difference(selected)
+        pending = []
+        changes = []
+        for i,m in enumerate(moves):
+            if i in skipped:
+                if record['total'] is not None:
+                    record['total'] -= m['size']
+                continue
+            path = Path(m['src'])
+            info = self.stat(path)
+            folder = m['size'] is None
+            if ([info.st_dev,info.st_ino] != m['identity'] or
+                    info.st_file_attributes & stat.FILE_ATTRIBUTE_SYSTEM or
+                    not (stat.S_ISDIR if folder else stat.S_ISREG)(info.st_mode)):
+                raise RecoveryError('目标身份或类型已改变，请重新扫描。')
+            m.pop('optional',None)
+            if info.st_mtime_ns != m['mtime'] or (not folder and info.st_size != m['size']):
+                m['mtime'] = info.st_mtime_ns
+                if not folder:
+                    if record['total'] is not None:
+                        record['total'] += info.st_size - m['size']
+                    m['size'] = info.st_size
+                else:
+                    record['total'] = None
+                changes.append(dict(src=str(path),size=m['size']))
+            if 'newChoice' in m:
+                m['optional'] = m.pop('newChoice')
+            pending.append(m)
+        if not pending:
+            raise RecoveryError('请至少选择一个文件。')
+        record['moves'] = pending
+        record.pop('context',None)
+        # Filtering choices changes manifest indices. Rebuild every destination.
+        next_token = secrets.token_hex(16) if changes or notices else token
+        for i,m in enumerate(pending):
+            m['dst'] = str(Path(m['dst']).with_name(f'.codex-recovery-{next_token}-{i}'))
+        self.plans[next_token] = record
+        if changes or notices:
+            optional = [dict(index=i,src=m['src'],size=m['size'],owners=m['optional'])
+                        for i,m in enumerate(pending) if 'optional' in m]
+            return dict(reconfirm=True,token=next_token,changes=changes,notices=notices,
+                        count=len(pending),optional=optional)
+        self.apply(inv,token,False)
+
     def apply(self, inv, token, restore):
         if restore:
             record = self.records[token]
         else:
-            started,record = self.plans.pop(token)
-            if monotonic()-started>300:
-                raise RecoveryError('确认已过期，请重新选择。')
+            record = self.plans.pop(token)
+            record.pop('context',None)
+            if not record['moves'] or any('optional' in m for m in record['moves']):
+                raise RecoveryError('请先核对移入范围。')
         pending = []
         for move in record['moves']:
             src,dst = Path(move['src']),Path(move['dst'])

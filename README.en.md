@@ -1,4 +1,4 @@
-# Codex Disk Insight 0.0.1
+# Codex Disk Insight 0.0.2
 
 [简体中文](README.md)
 
@@ -29,7 +29,9 @@ On first launch, Windows certutil, findstr and tar verify and extract the bundle
 - Scans read configured project directories and file paths mentioned in local chats. A reference does not prove who created a file. Logical sizes may differ from reclaimable space.
 - Missing or incompatible local indexes can cause incomplete results and read-only mode. Scan results stay local. The dashboard displays private paths and chat titles. Do not forward its port.
 - Save your work before ending processes or moving files. Recovery still uses disk space and leaves Codex project and chat metadata intact. Restores never overwrite existing files.
-- Runtime data and recovery manifests live under `%LOCALAPPDATA%\CodexDiskInsight`. Cross-volume recovery data may stay on the original drive. Restore needed files with the version that moved them before uninstalling. Keep recovery data intact.
+- Runtime data and recovery manifests live under `%LOCALAPPDATA%\CodexDiskInsight`. Cross-volume recovery data may stay on the original drive. Version 0.0.2 reads compatible 0.0.1 recovery manifests for the same profile. Invalid records block new moves. Restore needed files before uninstalling. Keep recovery data intact.
 - Before upgrading, stop the idle service and back up the existing skill outside the skills directory.
 
 [Third-party notices](skills/codex-disk-insight/THIRD_PARTY.md)
+
+For upgrades, back up recovery data and replace the entire skill after stopping the old service. Keep CODEX_HOME and cross-drive recovery paths unchanged. Open a recovery record to permanently delete selected individual files. This bypasses the Recycle Bin and cannot be undone. The row delete button previews the entire record, including directories and all their contents. The detail view only selects individually listed files. Partially deleted records require the updated application. A priority scan also refreshes other projects' references. The scanner combines history with session logs. Outside project roots only supported media and editing formats in selected personal folders and generated_images count toward usage. Unreadable messages may leave gaps.
